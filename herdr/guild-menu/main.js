@@ -87,6 +87,13 @@ export default class Salao extends View {
     run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: [...task.titulo].slice(0, 24).join("") });
   }
 
+  // Preparação: abre a IA na sede para reunir contexto da missão ainda aberta (sem começar a campanha).
+  map(task, agent) {
+    this.delegating = null;
+    const prompt = `Vamos mapear a missão tarefas/${task.status}/${task.file} ANTES de começar. Leia o AGENTS.md, regras/, contexto/decisoes.md e os resumos recentes em sessoes/, depois o arquivo da missão. Faça perguntas para entender o cenário e junte contexto comigo. Não execute a missão, não mova o arquivo e não preencha o agente: ela continua em pendentes. Ao final, registre o que ficou combinado numa seção "## Contexto" do arquivo (ajustando Objetivo e Critérios de pronto se preciso) e uma linha em Andamento.`;
+    run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: ("Mapa: " + task.titulo).slice(0, 24) });
+  }
+
   // Abre o arquivo da missão (ou a pasta) no programa padrão do sistema.
   openPath(path) {
     if (typeof path !== "string" || !path.startsWith(GUILDA)) return;
@@ -149,14 +156,16 @@ export default class Salao extends View {
     const act = (id, text, tip, fn) => div().id(`${id}-${task.file}`).flex_none().px(5).rounded(3).text_size(15).text_color(t.dim)
       .tooltip(tip).hover((el) => el.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); }).child(text);
+    const menu = (mode) => (cx) => { const d = this.delegating; this.delegating = d && d.file === task.file && d.mode === mode ? null : { file: task.file, mode }; cx.notify(); };
     const actions = task.status === "pendentes"
-      ? [act("start", "▶", "Partir em campanha", (cx) => this.moveBoard(task.file, "em-andamento", cx))]
+      ? [act("map", "🗺", "Mapear com uma IA (reunir contexto antes da campanha)", menu("mapa")),
+         act("start", "▶", "Partir em campanha", (cx) => this.moveBoard(task.file, "em-andamento", cx))]
       : task.status === "em-andamento"
         ? [act("back", "↩", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
         : [act("reopen", "↺", "Reabrir a missão", (cx) => this.moveBoard(task.file, "em-andamento", cx))];
     if (task.status !== "concluidas") {
-      actions.unshift(act("delegate", "⚔", "Enviar um herói (IA)", (cx) => { this.delegating = this.delegating === task.file ? null : task.file; cx.notify(); }));
+      actions.unshift(act("delegate", "⚔", "Enviar um herói (IA)", menu("campanha")));
     }
     const row = h_flex().id(`task-${task.file}`).flex_none().pl(20).pr(8).py(4).gap(8).items_center().cursor_pointer()
       .hover((el) => el.bg(t.hover)).tooltip("Abrir o pergaminho da missão")
@@ -166,11 +175,12 @@ export default class Salao extends View {
       .when(Boolean(kind) && kind.id !== "task", (el) => el.child(div().flex_none().px(4).border(1).border_color(t.accent).text_size(12).text_color(t.accent).child(kind.short)))
       .when(Boolean(task.agente), (el) => el.child(div().flex_none().text_size(13).text_color(t.dim).child(task.agente)))
       .children(actions);
-    if (this.delegating !== task.file) return [row];
+    if (this.delegating?.file !== task.file) return [row];
+    const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
     return [row, h_flex().id(`deleg-${task.file}`).flex_none().pl(32).pr(8).py(4).gap(6).items_center()
-      .child(div().text_size(14).text_color(t.dim).child("Herói:"))
-      .child(this.chip(`dc-${task.file}`, "Claude", false, t, () => this.delegate(task, "claude")))
-      .child(this.chip(`dx-${task.file}`, "Codex", false, t, () => this.delegate(task, "codex")))];
+      .child(div().text_size(14).text_color(t.dim).child(this.delegating.mode === "mapa" ? "Mapear com:" : "Herói:"))
+      .child(this.chip(`dc-${task.file}`, "Claude", false, t, () => go("claude")))
+      .child(this.chip(`dx-${task.file}`, "Codex", false, t, () => go("codex")))];
   }
 
   render(cx) {

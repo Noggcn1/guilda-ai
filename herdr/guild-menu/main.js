@@ -34,6 +34,7 @@ export default class Salao extends View {
     this.board = null;
     this.boardError = null;
     this.boardType = "task";
+    this.boardProject = "";     // projeto da nova missão ("" = só da guilda)
     this.delegating = null;     // arquivo com o menu de herói aberto
     this.allDone = false;
     this.boardInput = InputState.new({ placeholder: "Nova missão… (Enter forja)" });
@@ -64,7 +65,7 @@ export default class Salao extends View {
     if (!title) return;
     cx.spawn(async (cx) => {
       try {
-        await this.board_(["add", title, this.boardType]);
+        await this.board_(["add", title, this.boardType, this.boardProject]);
         this.boardInput.set_value("");
         await this.loadBoard();
       } catch (e) { notify({ title: "Não consegui forjar a missão", body: String(e.message ?? e), level: "error" }); }
@@ -131,6 +132,9 @@ export default class Salao extends View {
       .child(Input.new(this.boardInput).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
       .child(h_flex().gap(6).items_center().flex_wrap()
         .children(KINDS.map((k) => this.chip(`bt-${k.id}`, k.label, this.boardType === k.id, t, (cx) => { this.boardType = k.id; cx.notify(); }))))
+      .when((b?.projetos ?? []).length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap()
+        .child(div().text_size(14).text_color(t.dim).child("Projeto:"))
+        .children(["", ...b.projetos].map((p) => this.chip(`bp-${p || "guilda"}`, p || "Guilda", this.boardProject === p, t, (cx) => { this.boardProject = p; cx.notify(); })))))
       .child(h_flex().items_center().child(div().flex_1()).child(this.chip("board-add", "⚒ Forjar missão", false, t, (cx) => this.addBoard(cx))));
     const columns = COLUMNS.flatMap((col) => {
       const all = b?.[col.id] ?? [];
@@ -173,6 +177,7 @@ export default class Salao extends View {
       .child(div().size(7).flex_none().bg(color))
       .child(div().flex_1().min_w(0).truncate().text_size(15).text_color(task.status === "concluidas" ? t.dim : t.foreground).child(task.titulo))
       .when(Boolean(kind) && kind.id !== "task", (el) => el.child(div().flex_none().px(4).border(1).border_color(t.accent).text_size(12).text_color(t.accent).child(kind.short)))
+      .when(Boolean(task.projeto), (el) => el.child(div().flex_none().px(4).border(1).border_color(t.ansi5 ?? t.dim).text_size(12).text_color(t.ansi5 ?? t.dim).child(task.projeto)))
       .when(Boolean(task.agente), (el) => el.child(div().flex_none().text_size(13).text_color(t.dim).child(task.agente)))
       .children(actions);
     if (this.delegating?.file !== task.file) return [row];

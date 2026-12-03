@@ -19,7 +19,9 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 
 - `SKILL.md` — instruções da skill.
 - `install.mjs` — instalador (pergunta o local da base; nenhum caminho fixo).
+- `adopt.mjs` — adota um projeto (ficha na guilda + README/AGENTS.md no projeto).
 - `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
+- `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.
 - `herdr/guild-menu/` — mod do HERDR com o quadro visual.
 
 Este repositório não contém tarefas, sessões nem links pessoais.

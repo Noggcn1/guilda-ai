@@ -20,6 +20,7 @@ mas nunca contradizem estas.
 | `regras/` | Regras de negócio e padrões (leia antes de mudar algo relacionado) |
 | `contexto/` | Decisões, glossário e contexto que vale para todos |
 | `sessoes/<agente>/` | Resumos de sessão de cada IA (`claude`, `codex`, `outras`) |
+| `projetos/<nome>/` | Ficha e contexto de cada projeto (o código fica no repositório do próprio projeto) |
 
 ## Tarefas (o quadro da guilda)
 
@@ -76,3 +77,26 @@ Regras do quadro:
 
 - Antes de alterar algo que envolva regra de negócio, leia `regras/`.
 - Se a regra não existir ou estiver ambígua, pergunte à pessoa e registre a resposta em `regras/`.
+
+## Projetos (galhos da guilda)
+
+Cada projeto tem o **seu próprio repositório Git**, fora desta pasta. A guilda guarda só o
+registro de trabalho; o código e a documentação do projeto sobem apenas no repositório dele.
+
+- **Aqui (guilda, privado):** `projetos/<nome>/projeto.md` (caminho local, remoto Git, como
+  rodar), `contexto.md`, as missões (campo `projeto: <nome>` na tarefa) e os resumos de
+  sessão/threads daquele projeto (`sessoes/<agente>/AAAA-MM-DD-<nome>-assunto.md`).
+- **No repositório do projeto:** somente `README.md` e `AGENTS.md` de qualidade, que
+  funcionam sem a guilda: quem clonar só o projeto precisa conseguir seguir.
+- Nunca commite missões, sessões ou threads no repositório do projeto, e nunca grave código
+  de projeto aqui. Para adotar um projeto: `node adopt.mjs` (na skill `guilda-ai`).
+
+## Manter os dois repositórios em dia
+
+- **Skill (público, genérico):** https://github.com/Noggcn1/guilda-ai — modelo da base,
+  instalador, painel do HERDR e estas regras. Sem dados pessoais.
+- **Base (privado, dados):** https://github.com/Noggcn1/guilda-ai-base — tarefas, sessões,
+  decisões, regras e projetos reais.
+- Quando a pessoa pedir uma atualização de **design, regra do HERDR ou lógica da guilda**,
+  atualize os dois: a lógica genérica na skill (e copie `AGENTS.md` para
+  `skill/template/`), os dados e o `AGENTS.md` real na base. Depois faça commit e push de ambos.

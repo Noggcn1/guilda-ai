@@ -24,4 +24,19 @@ As regras completas estão no `AGENTS.md` da base (fonte da verdade). Resumo:
 - Ao pegar: mover para `em-andamento/`, preencher `agente`, atualizar `atualizada`, registrar o andamento.
 - Só mover para `concluidas/` com **Resultado** preenchido. Nunca apagar tarefas.
 - Ler `sessoes/` e as tarefas em andamento antes de começar; ler `regras/` antes de mexer em regra de negócio.
-- Nunca gravar segredos. Modelo de tarefa: `template/tarefa-modelo.md`.
+- Nunca gravar segredos. Modelo de tarefa: `modelos/tarefa.md`.
+
+## Projetos (galhos)
+
+Cada projeto tem o próprio repositório Git; a guilda guarda só o registro (ficha, contexto,
+missões com `projeto: <nome>`, resumos de sessão). No repositório do projeto vão apenas
+`README.md` e `AGENTS.md` de qualidade (modelos em `modelos/projeto/`).
+Para adotar: `node adopt.mjs --base "<base>" --nome <projeto> --pasta "<pasta do projeto>"`
+(pergunta o que faltar; nunca sobrescreve arquivos nem mexe no `.gitignore` do projeto).
+
+## Dois repositórios
+
+- **Este (público):** lógica genérica, instalador e painel; sem dados pessoais.
+- **Base (privado):** tarefas, sessões, decisões e projetos reais da pessoa.
+Ao atualizar design, regra do HERDR ou lógica, atualizar os dois e copiar o `AGENTS.md` da base
+para `template/AGENTS.md`.

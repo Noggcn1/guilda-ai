@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Quadro da guilda: tarefas em Markdown dentro de <GUILDA_DIR>/tarefas/<status>/.
 //   node board.mjs list                 -> JSON com as tarefas por status
-//   node board.mjs add <titulo> [tipo]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
+//   node board.mjs add <titulo> [tipo] [projeto]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -50,7 +50,9 @@ function list() {
       };
     }).sort((a, b) => b.mtime - a.mtime);
   }
-  return { root: ROOT, ...out };
+  let projetos = [];
+  try { projetos = readdirSync(join(ROOT, "projetos"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch {}
+  return { root: ROOT, projetos, ...out };
 }
 
 function slug(t) {
@@ -58,14 +60,16 @@ function slug(t) {
     .replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "tarefa";
 }
 
-function add(titulo, tipo) {
+function add(titulo, tipo, projeto) {
+  const proj = (projeto ?? "").trim();
+  if (proj && !existsSync(join(ROOT, "projetos", basename(proj)))) throw new Error("projeto não adotado (rode adopt.mjs)");
   const t = (titulo ?? "").replace(/[\r\n]+/g, " ").trim();
   if (!t) throw new Error("título vazio");
   const kind = TYPES.includes(tipo) ? tipo : "task";
   mkdirSync(dir("pendentes"), { recursive: true });
   let name = `${today()}-${slug(t)}.md`, n = 2;
   while (STATUS.some((s) => existsSync(join(dir(s), name)))) name = `${today()}-${slug(t)}-${n++}.md`;
-  const body = `---\ntitulo: ${t}\nagente: \nprojeto: \ntipo: ${kind}\ncriada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n`;
+  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ncriada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n`;
   writeFileSync(join(dir("pendentes"), name), body, { flag: "wx" });
   return { file: name };
 }
@@ -85,8 +89,8 @@ function move(file, to) {
 }
 
 try {
-  const [cmd, a, b] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b) : cmd === "move" ? move(a, b) : list();
+  const [cmd, a, b, c] = process.argv.slice(2);
+  const result = cmd === "add" ? add(a, b, c) : cmd === "move" ? move(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

@@ -54,3 +54,10 @@ O Grimório roda o `sync.mjs` ao abrir e a cada minuto: skills pessoais novas (e
 `~/.codex/skills`) são movidas para `<base>/skills/` e viram links; as universais (✓) são ligadas nas duas
 IAs; as ⚠ ficam **pendentes** até aprovar no painel. Skills de plugin e sincronizadas não são movidas.
 Detalhes e como desativar uma skill numa IA: `template/skills/README.md`.
+
+## Laboratório do Alquimista (criar skills e plugins)
+
+Painel `herdr/lab-menu/`: explica o que é uma skill e um plugin (o que contém, para que serve, quando usar), guarda o
+rascunho em `laboratorio/rascunhos/` da base e abre uma IA (Claude ou Codex) que segue `laboratorio/roteiro-ritual.md`:
+uma pergunta por vez, melhorias a cada versão e geração só após aprovação. Skill vai para `skills/<nome>/` (o Grimório liga
+nas IAs); plugin para `plugins/<nome>/`. Os guias vêm de `template/laboratorio/`.

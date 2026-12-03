@@ -24,5 +24,7 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.
 - `herdr/guild-menu/` — mod do HERDR com o quadro visual.
 - `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
+- `herdr/lab-menu/` — painel Laboratório do Alquimista: cria skills e plugins com uma IA conduzindo o ritual (perguntas, melhorias, geração). Guias e roteiro em `template/laboratorio/`.
+- `herdr/register-panels.mjs` — registra Grimório e Laboratório no layout e na barra de abas (idempotente).
 
 Este repositório não contém tarefas, sessões nem links pessoais.

@@ -130,3 +130,11 @@ usam links para elas (`~/.claude/skills/<nome>`, `~/.codex/skills/<nome>`). O pa
 - skills de plugin e as sincronizadas da conta **não** entram aqui (só ficam listadas); o compartilhamento delas é manual;
 - `skills/registro.json` guarda o estado por IA; para impedir uma skill numa IA, ponha em `desativadas`.
 Nunca coloque segredos dentro de uma skill.
+
+## Laboratório (criar skills e plugins)
+
+O painel **Laboratório do Alquimista** (HERDR) é onde nascem skills e plugins. Ele cria um rascunho em
+`laboratorio/rascunhos/` e abre uma IA que segue `laboratorio/roteiro-ritual.md`: pergunta uma coisa por vez,
+propõe melhorias a cada versão e **só gera os arquivos quando a pessoa aprova**. Guias de apoio:
+`laboratorio/guia-skill.md` e `laboratorio/guia-plugin.md`. Resultado: skill em `skills/<nome>/` (o Grimório liga nas IAs),
+plugin em `plugins/<nome>/`. Ao gerar, marque o rascunho com `status: gerada` e preencha o Resultado.

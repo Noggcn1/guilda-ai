@@ -208,8 +208,8 @@ export default class Salao extends View {
     const done = task.status === "concluidas";
     const paper = done ? PAPER_DONE : PAPER;
     // Botões do rodapé: com rótulo, para ficar claro o que cada um faz.
-    const act = (id, text, tip, fn) => div().id(`${id}-${task.file}`).flex_none().px(8).h(26).flex().items_center().rounded(4).border(1).border_color(EDGE)
-      .bg(`${EDGE}1f`).text_size(14).text_color(INK).tooltip(tip).cursor_pointer().hover((el) => el.bg(`${EDGE}55`))
+    const act = (id, text, tip, fn) => div().id(`${id}-${task.file}`).flex_none().px(7).h(24).flex().items_center().rounded(4).border(1).border_color(EDGE)
+      .bg(`${EDGE}1f`).text_size(13).text_color(INK).tooltip(tip).cursor_pointer().hover((el) => el.bg(`${EDGE}55`))
       .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); }).child(text);
     const menu = (mode) => (cx) => { const d = this.delegating; this.delegating = d && d.file === task.file && d.mode === mode ? null : { file: task.file, mode }; cx.notify(); };
     const actions = task.status === "pendentes"
@@ -231,40 +231,34 @@ export default class Salao extends View {
           .child(div().flex_1().child(Input.new(this.renameInput).h(32).px(8).border(1).border_color(EDGE).bg("#fffaf0").text_size(16).text_color(INK)))
           .child(act("rs", "Salvar", "Salvar o novo nome (Enter)", (cx) => this.saveRename(cx)))
       : h_flex().gap(6).items_start()
-          .child(div().id(`name-${task.file}`).flex_1().min_w(0).text_size(17).text_color(done ? INK_DIM : INK).cursor_pointer()
+          .child(div().id(`name-${task.file}`).flex_1().min_w(0).text_size(15).text_color(done ? INK_DIM : INK).cursor_pointer()
             .tooltip("Clique para renomear").hover((el) => el.text_color("#000000"))
             .on_click((_e, cx) => { cx.stop_propagation(); this.startRename(task, cx); }).child(task.titulo))
           .when(done, (el) => el.child(reopen));
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
     const stars = h_flex().flex_none().items_center().children([1, 2, 3, 4, 5].map((n) =>
-      div().id(`star-${n}-${task.file}`).flex_none().text_size(20).cursor_pointer().text_color(n <= task.dificuldade ? STAR : INK_DIM)
+      div().id(`star-${n}-${task.file}`).flex_none().text_size(17).cursor_pointer().text_color(n <= task.dificuldade ? STAR : INK_DIM)
         .tooltip(`Dificuldade ${n} de 5 (clique para mudar)`)
         .on_click((_e, cx) => { cx.stop_propagation(); this.setLevel(task.file, n, cx); }).child(n <= task.dificuldade ? "★" : "☆")));
     const form = FORM[task.forma] ?? FORM.missao;
     const detail = task.forma === "dungeon" ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
-    const info = h_flex().flex_none().gap(8).items_center().flex_wrap()
+    const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))
       .child(stars)
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)));
-    // A IA que pegou a missão: só o nome, em dourado e maior.
-    const selo = task.agente
-      ? h_flex().flex_none().gap(8).items_center()
-          .child(div().flex_none().text_size(19).text_color(GOLD_INK).child(task.agente))
-          .child(div().flex_none().text_size(12).text_color(INK_DIM).child(`atualizada ${task.atualizada}`))
-      : null;
-
+    // Sem nome de IA nem data no cartão: qualquer IA pode atuar depois; a ordem da lista
+    // já vem pela última atualização (board.mjs).
     const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()
       .tooltip("Abrir o pergaminho da missão").on_click(() => this.openPath(task.path))
       .child(div().w(6).flex_none().bg(form.c))
-      .child(v_flex().flex_1().min_w(0).px(10).py(8).gap(6)
+      .child(v_flex().flex_1().min_w(0).px(8).py(5).gap(3)
         .child(title)
         .child(info)
-        .when(Boolean(selo), (el) => el.child(selo))
-        .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(6).border_t(1).border_color(`${EDGE}66`).children(actions))));
-    const rows = [div().flex_none().px(10).pb(6).child(card)];
+        .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(4).border_t(1).border_color(`${EDGE}66`).children(actions))));
+    const rows = [div().flex_none().px(10).pb(5).child(card)];
     if (this.delegating?.file !== task.file) return rows;
     const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center()

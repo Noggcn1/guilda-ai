@@ -34,7 +34,7 @@ agente: claude | codex | pessoa | (vazio se ninguém pegou)
 projeto: nome-do-projeto ou caminho
 tipo: task | estudo | analise | correcao | melhoria
 dificuldade: 1 a 5 (estrelas)
-forma: (vazio = missão) | dungeon (várias threads) | suporte (apoio a outra pessoa)
+forma: (vazio ou solo = missão) | dungeon (várias threads) | suporte (apoio a outra pessoa)
 para: (só em suporte) nome da pessoa apoiada
 criada: 2026-12-03
 atualizada: 2026-12-03
@@ -78,7 +78,8 @@ Regras do quadro:
 2. Registre o andamento na seção **Andamento**, uma linha por passo relevante, com data e agente.
 3. Só mova para `concluidas/` com a seção **Resultado** preenchida (o que foi entregue e como verificar).
 4. Não apague tarefas. Uma tarefa abandonada volta para `pendentes/` com o motivo no Andamento.
-5. Só se registra aqui o que alguém pediu para registrar (task, estudo de viabilidade ou
+5. Em uma dungeon, cada nova thread acrescenta uma linha em `## Threads` (`- AAAA-MM-DD (agente): foco`) e trabalha só nesse foco.
+6. Só se registra aqui o que alguém pediu para registrar (task, estudo de viabilidade ou
    análise para futura demanda). Conversa solta não vira tarefa.
 
 ## Sessões e compartilhamento de contexto

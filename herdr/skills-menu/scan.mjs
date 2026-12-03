@@ -32,6 +32,28 @@ function frontmatter(path) {
   return out;
 }
 
+// Compatibilidade provável: procura no SKILL.md sinais de ferramentas/arquivos de uma IA só.
+// É uma heurística (não executa nada): "universal" = nenhum sinal; "claude"/"codex" = só daquela IA; "mista".
+const SINAIS_CLAUDE = [
+  [/\bAskUserQuestion\b/, "AskUserQuestion"], [/\bTodoWrite\b/, "TodoWrite"], [/\bSendMessage\b/, "SendMessage"],
+  [/\b(Agent|Skill|Task) tool\b/, "ferramenta Agent/Skill/Task"],
+  [/\.claude[\\/]|~\/\.claude\b/, "pasta .claude"], [/\bCLAUDE\.md\b/, "CLAUDE.md"], [/\bclaude (-p|code|--)/i, "CLI claude"],
+];
+const SINAIS_CODEX = [
+  [/\.codex[\\/]|~\/\.codex\b/, "pasta .codex"], [/\bapply_patch\b/, "apply_patch"], [/\bupdate_plan\b/, "update_plan"],
+  [/\bcodex (exec|cli|--)/i, "CLI codex"], [/openai\.yaml/, "openai.yaml"],
+];
+const CAMPOS_CLAUDE = ["allowed-tools", "model", "context", "agent", "hooks", "argument-hint", "user-invocable"];
+function compat(file, fm) {
+  let text = "";
+  try { text = readFileSync(file, "utf8").slice(0, 60000); } catch {}
+  const claude = SINAIS_CLAUDE.filter(([re]) => re.test(text)).map(([, n]) => n);
+  for (const c of CAMPOS_CLAUDE) if (c in fm) claude.push(`campo ${c}`);
+  const codex = SINAIS_CODEX.filter(([re]) => re.test(text)).map(([, n]) => n);
+  const portabilidade = claude.length && codex.length ? "mista" : claude.length ? "claude" : codex.length ? "codex" : "universal";
+  return { portabilidade, sinais: [...claude, ...codex].slice(0, 5) };
+}
+
 function dirs(path) {
   try { return readdirSync(path, { withFileTypes: true }).filter((d) => d.isDirectory() || d.isSymbolicLink()).map((d) => d.name); } catch { return []; }
 }
@@ -43,7 +65,7 @@ function skillsIn(root, meta) {
     const file = join(root, d, "SKILL.md");
     try { if (!statSync(file).isFile()) continue; } catch { continue; }
     const fm = frontmatter(file) ?? {};
-    found.push({ name: fm.name || d, description: (fm.description || "").replace(/\s+/g, " ").trim(), path: file, ...meta });
+    found.push({ name: fm.name || d, description: (fm.description || "").replace(/\s+/g, " ").trim(), path: file, ...compat(file, fm), ...meta });
   }
 }
 

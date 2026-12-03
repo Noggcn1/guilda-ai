@@ -21,6 +21,13 @@ const AIS = {
   agents: { label: "Comum", color: "#4fd18b" },
 };
 const SHARED = "#5ad1d1";
+// Serve para as duas IAs? (heurística pelos sinais no SKILL.md; ver scan.mjs)
+const COMPAT = {
+  universal: { text: "✓ serve para as duas IAs", color: "#4fd18b", tipBase: "Sem sinais de ferramentas de uma IA só (estimativa pelo texto da skill)" },
+  claude: { text: "⚠ feita para o Claude", color: "#ffb347", tipBase: "Usa recursos do Claude; no Codex pode precisar de ajuste" },
+  codex: { text: "⚠ feita para o Codex", color: "#ffb347", tipBase: "Usa recursos do Codex; no Claude pode precisar de ajuste" },
+  mista: { text: "⚠ mista", color: "#ffb347", tipBase: "Cita recursos das duas IAs" },
+};
 const FILTERS = [
   { id: "all", label: "Todas" },
   { id: "claude", label: "Claude" },
@@ -101,9 +108,14 @@ export default class Grimorio extends View {
     return this.skills.filter(keep[id]).length;
   }
 
-  badge(text, color, filled) {
-    return div().flex_none().px(6).py(1).rounded(3).border(1).border_color(color).text_size(12)
+  // Etiqueta; com { id, tip, onClick } vira botão e/ou ganha dica ao passar o mouse.
+  badge(text, color, filled, opt = {}) {
+    let b = div().flex_none().px(6).py(1).rounded(3).border(1).border_color(color).text_size(12)
       .text_color(filled ? "#10101a" : color).bg(filled ? color : "#00000000").child(text);
+    if (opt.id) b = b.id(opt.id);
+    if (opt.tip) b = b.tooltip(opt.tip);
+    if (opt.onClick) b = b.cursor_pointer().on_click((_e, cx) => { cx.stop_propagation(); opt.onClick(cx); });
+    return b;
   }
 
   chip(f, t) {
@@ -119,6 +131,9 @@ export default class Grimorio extends View {
     const opened = this.open.has(key);
     const ai = AIS[s.ai] ?? AIS.agents;
     const origem = s.origem === "plugin" ? `plugin ${s.plugin}` : s.origem;
+    const target = this.shareTarget(s);
+    const comp = COMPAT[s.portabilidade] ?? COMPAT.universal;
+    comp.tip = s.portabilidade === "universal" ? comp.tipBase : `${comp.tipBase}: ${s.sinais.join(", ")}`;
     const desc = opened || s.description.length <= SHORT ? s.description : `${s.description.slice(0, SHORT).trimEnd()}…`;
     return v_flex().id(`sk-${key}`).flex_none().mx(10).mb(5).px(10).py(6).gap(4).rounded(4).border(1).border_color(`${ai.color}88`)
       .bg(`${t.background}cc`).cursor_pointer()
@@ -129,14 +144,15 @@ export default class Grimorio extends View {
       .child(h_flex().gap(6).items_center().flex_wrap()
         .child(this.badge(ai.label, ai.color, true))
         .child(this.badge(origem, t.dim, false))
+        // Ao lado da origem: o botão de compartilhar; depois do clique vira "compartilhada".
+        .when(Boolean(target), (el) => el.child(this.badge(`⇄ usar no ${AIS[target]?.label}`, AIS[target]?.color, true, {
+          id: `sh-${key}`, tip: s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA",
+          onClick: (cx) => this.share(s, target, cx) })))
         .when(s.shared, (el) => el.child(this.badge("⇄ compartilhada", SHARED, false))))
+      // Dá para usar nas duas IAs? Heurística pelos sinais encontrados no SKILL.md.
+      .child(this.badge(comp.text, comp.color, false, { id: `cp-${key}`, tip: comp.tip }))
       .child(div().text_size(13).text_color(t.foreground).child(desc || "(sem descrição)"))
-      .when(opened && Boolean(this.shareTarget(s)), (el) => {
-        const target = this.shareTarget(s), to = AIS[target];
-        return el.child(div().id(`sh-${key}`).flex_none().px(10).h(30).flex().items_center().rounded(4).border(1).border_color(to.color).text_size(14).text_color("#10101a").bg(to.color).cursor_pointer()
-          .tooltip(s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA")
-          .on_click((_e, cx) => { cx.stop_propagation(); this.share(s, target, cx); }).child(`⇄ Usar também no ${to.label}`));
-      })
+      .when(opened && s.sinais.length > 0, (el) => el.child(div().text_size(12).text_color(t.dim).child(`Sinais de uma IA só: ${s.sinais.join(", ")}`)))
       .when(opened, (el) => el.child(h_flex().gap(8).items_center().pt(4)
         .child(div().id(`op-${key}`).flex_none().px(8).h(26).flex().items_center().rounded(4).border(1).border_color(t.border).text_size(13).cursor_pointer()
           .hover((e) => e.border_color(t.accent)).on_click((_e, cx) => { cx.stop_propagation(); this.openFolder(s.path); }).child("📂 Abrir pasta"))

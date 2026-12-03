@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Limites do Codex para as barras HP/SP do cartão (o Codex não tem statusLine como o Claude).
+// Lê o último "rate_limits" dos arquivos de sessão em ~/.codex/sessions e imprime JSON:
+// { updatedAt, hp, sp, hpReset, spReset }  (updatedAt/reset em segundos; hp/sp = % disponível)
+//   HP = semana (janela secundária, 7 dias) · SP = janela de 5 horas (primária)
+import { readdirSync, readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const ROOT = join(homedir(), ".codex", "sessions");
+
+function walk(dir, out) {
+  let entries = [];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p, out);
+    else if (e.name.endsWith(".jsonl")) { try { out.push({ p, m: statSync(p).mtimeMs, s: statSync(p).size }); } catch {} }
+  }
+}
+
+function tail(path, size, max) {
+  const len = Math.min(size, max);
+  const fd = openSync(path, "r");
+  try {
+    const buf = Buffer.alloc(len);
+    readSync(fd, buf, 0, len, size - len);
+    return buf.toString("utf8");
+  } finally { closeSync(fd); }
+}
+
+const pct = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : null);
+const files = [];
+walk(ROOT, files);
+files.sort((a, b) => b.m - a.m);
+
+let result = null;
+for (const f of files.slice(0, 6)) {
+  const lines = tail(f.p, f.s, 2_000_000).split("\n");
+  for (let i = lines.length - 1; i >= 0 && !result; i--) {
+    const line = lines[i];
+    if (!line.includes('"rate_limits"') || !line.includes('"primary"')) continue;
+    let o;
+    try { o = JSON.parse(line); } catch { continue; }
+    const rl = o?.payload?.rate_limits ?? o?.rate_limits;
+    if (!rl?.primary && !rl?.secondary) continue;
+    const at = Date.parse(o.timestamp);
+    const used = (w) => (w && typeof w.used_percent === "number" ? 100 - w.used_percent : null);
+    result = {
+      updatedAt: Number.isFinite(at) ? Math.floor(at / 1000) : Math.floor(f.m / 1000),
+      hp: pct(used(rl.secondary)),
+      sp: pct(used(rl.primary)),
+      hpReset: rl.secondary?.resets_at ?? null,
+      spReset: rl.primary?.resets_at ?? null,
+    };
+  }
+  if (result) break;
+}
+process.stdout.write(JSON.stringify(result));

@@ -31,7 +31,7 @@ mover o arquivo de pasta. O nome do arquivo é `AAAA-MM-DD-titulo-curto.md`.
 titulo: Título da tarefa
 agente: claude | codex | pessoa | (vazio se ninguém pegou)
 projeto: nome-do-projeto ou caminho
-tipo: task | estudo | analise
+tipo: task | estudo | analise | correcao | melhoria
 criada: 2026-12-03
 atualizada: 2026-12-03
 ---

@@ -5,6 +5,6 @@ Sede local da guilda: tarefas, regras de negócio e contexto compartilhado entre
 
 - Regras para todas as IAs: [AGENTS.md](AGENTS.md) (o Codex lê direto; o Claude lê pelo `CLAUDE.md`).
 - Quadro de tarefas: `tarefas/pendentes`, `tarefas/em-andamento`, `tarefas/concluidas`.
-- No HERDR, o painel **Administração** mostra o quadro e permite criar e mover tarefas.
+- No HERDR, o painel **Salão da Guilda** mostra o quadro e permite criar e mover tarefas.
 
 Para trabalhar com uma IA aqui, abra o terminal nesta pasta e inicie o `claude` ou o `codex`.

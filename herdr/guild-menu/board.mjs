@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Quadro da guilda: tarefas em Markdown dentro de <GUILDA_DIR>/tarefas/<status>/.
 //   node board.mjs list                 -> JSON com as tarefas por status
-//   node board.mjs add <titulo> [tipo]  -> cria em pendentes (tipo: task | estudo | analise)
+//   node board.mjs add <titulo> [tipo]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -9,7 +9,7 @@ import { join, basename } from "node:path";
 
 const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const STATUS = ["pendentes", "em-andamento", "concluidas"];
-const TYPES = ["task", "estudo", "analise"];
+const TYPES = ["task", "estudo", "analise", "correcao", "melhoria"];
 const today = () => new Date().toISOString().slice(0, 10);
 const dir = (s) => join(ROOT, "tarefas", s);
 

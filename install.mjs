@@ -35,8 +35,7 @@ if (herdr) {
   const destino = join(herdr, "mods", "guild-menu");
   mkdirSync(destino, { recursive: true });
   for (const f of readdirSync(join(AQUI, "herdr", "guild-menu"))) {
-    const alvo = join(destino, f === "cloud.example.json" ? "cloud.json" : f);
-    if (f === "cloud.example.json" && existsSync(alvo)) continue; // preserva os seus projetos
+    const alvo = join(destino, f);
     let t = readFileSync(join(AQUI, "herdr", "guild-menu", f), "utf8");
     const esc = (s) => JSON.stringify(s).slice(1, -1); // vale dentro de "..." em JS
     t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));

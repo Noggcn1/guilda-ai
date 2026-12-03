@@ -1,7 +1,7 @@
 # guilda-ai
 
 Skill + modelo da **Guilda AI**: uma pasta de tarefas, regras e contexto compartilhada entre
-IAs (Claude, Codex e outras), com o painel visual **Administração** do HERDR.
+IAs (Claude, Codex e outras), com o painel visual **Salão da Guilda** do HERDR (quadro de missões, fundo temático, fonte do terminal).
 
 ## Uso
 

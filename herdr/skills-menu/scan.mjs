@@ -87,8 +87,15 @@ pluginSkills(join(HOME, ".codex", "plugins", "cache"), "codex");
 // Pasta comum entre IAs
 skillsIn(join(HOME, ".agents", "skills"), { ai: "agents", origem: "pessoal" });
 
+const central = process.argv[2];
+if (central) skillsIn(central, { ai: "", origem: "pessoal", plugin: "", catalogo: true });
+
 const ais = new Map();
-for (const s of found) { if (!ais.has(s.name)) ais.set(s.name, new Set()); ais.get(s.name).add(s.ai); }
-const out = found.map((s) => ({ plugin: "", ...s, shared: ais.get(s.name).size > 1 || s.ai === "agents" }));
+for (const s of found) {
+  if (s.catalogo) continue;
+  if (!ais.has(s.name)) ais.set(s.name, new Set());
+  ais.get(s.name).add(s.ai);
+}
+const out = found.map((s) => ({ plugin: "", ...s, shared: (ais.get(s.name)?.size ?? 0) > 1 || s.ai === "agents" }));
 out.sort((a, b) => a.name.localeCompare(b.name));
 process.stdout.write(JSON.stringify(out));

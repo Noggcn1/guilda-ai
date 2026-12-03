@@ -41,8 +41,16 @@ function list() {
     try { files = readdirSync(dir(s)).filter((f) => f.endsWith(".md")); } catch {}
     out[s] = files.map((f) => {
       const path = join(dir(s), f);
-      const fm = front(readFileSync(path, "utf8"));
+      const text = readFileSync(path, "utf8");
+      const fm = front(text);
+      // Dungeon: as threads são as linhas "- ..." da seção "## Threads".
+      const at = text.search(/^## Threads/m);
+      const tail = at >= 0 ? text.slice(at).split(/\r?\n/).slice(1) : [];
+      const end = tail.findIndex((l) => /^## /.test(l));
+      const threads = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).length;
+      const nivel = Number.parseInt(fm.dificuldade, 10);
       return {
+        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", threads,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
         agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task",
@@ -60,7 +68,8 @@ function slug(t) {
     .replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "tarefa";
 }
 
-function add(titulo, tipo, projeto) {
+function add(titulo, tipo, projeto, dificuldade) {
+  const nivel = Math.min(5, Math.max(1, Number.parseInt(dificuldade, 10) || 1));
   const proj = (projeto ?? "").trim();
   if (proj && !existsSync(join(ROOT, "projetos", basename(proj)))) throw new Error("projeto não adotado (rode adopt.mjs)");
   const t = (titulo ?? "").replace(/[\r\n]+/g, " ").trim();
@@ -69,9 +78,23 @@ function add(titulo, tipo, projeto) {
   mkdirSync(dir("pendentes"), { recursive: true });
   let name = `${today()}-${slug(t)}.md`, n = 2;
   while (STATUS.some((s) => existsSync(join(dir(s), name)))) name = `${today()}-${slug(t)}-${n++}.md`;
-  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ncriada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n`;
+  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${proj ? "forma: dungeon\n" : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n${proj ? "\n## Threads\n" : ""}`;
   writeFileSync(join(dir("pendentes"), name), body, { flag: "wx" });
   return { file: name };
+}
+
+// Muda um campo permitido da frontmatter: titulo (renomear) ou dificuldade (1 a 5).
+function set(file, campo, valor) {
+  if (basename(file) !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
+  const from = STATUS.find((s) => existsSync(join(dir(s), file)));
+  if (!from) throw new Error("tarefa não encontrada");
+  let v = String(valor ?? "").replace(/[\r\n]+/g, " ").trim();
+  if (campo === "titulo") { if (!v) throw new Error("título vazio"); }
+  else if (campo === "dificuldade") { const n = Number.parseInt(v, 10); if (!(n >= 1 && n <= 5)) throw new Error("dificuldade de 1 a 5"); v = String(n); }
+  else throw new Error("campo não permitido");
+  const path = join(dir(from), file);
+  writeFileSync(path, setFront(readFileSync(path, "utf8"), { [campo]: v, atualizada: today() }));
+  return { file, [campo]: v };
 }
 
 function move(file, to) {
@@ -90,7 +113,7 @@ function move(file, to) {
 
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c) : cmd === "move" ? move(a, b) : list();
+  const result = cmd === "add" ? add(a, b, c, process.argv[6]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

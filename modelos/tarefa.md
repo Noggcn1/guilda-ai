@@ -3,6 +3,7 @@ titulo: Título da tarefa
 agente: 
 projeto: 
 tipo: task
+dificuldade: 3
 criada: AAAA-MM-DD
 atualizada: AAAA-MM-DD
 ---

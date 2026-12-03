@@ -33,6 +33,8 @@ titulo: Título da tarefa
 agente: claude | codex | pessoa | (vazio se ninguém pegou)
 projeto: nome-do-projeto ou caminho
 tipo: task | estudo | analise | correcao | melhoria
+dificuldade: 1 a 5 (estrelas)
+forma: (vazio = missão) | dungeon (quando tem projeto: várias threads)
 criada: 2026-12-03
 atualizada: 2026-12-03
 ---
@@ -52,7 +54,18 @@ mapeamento da missão, ainda em `pendentes/`.
 
 ## Resultado
 Preenchido ao concluir: o que foi entregue, onde, e como verificar.
+
+## Threads
+(só em dungeon) uma linha por thread: "- AAAA-MM-DD (agente): foco da thread".
 ```
+
+**Dungeon:** missão ligada a um projeto (`projeto:` preenchido) é uma dungeon, que reúne várias
+threads em paralelo ou em sequência. Cada thread nova registra uma linha em `## Threads` com
+o foco, e o Andamento continua sendo o diário da dungeon inteira. Missão sem projeto não tem
+`## Threads`.
+
+**Dificuldade** (1 a 5): 1 trivial · 2 simples · 3 média · 4 difícil · 5 muito difícil/arriscada.
+Renomear uma missão muda só o `titulo:` (o nome do arquivo não muda).
 
 Regras do quadro:
 

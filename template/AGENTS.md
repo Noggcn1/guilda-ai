@@ -39,6 +39,10 @@ atualizada: 2026-12-03
 ## Objetivo
 O que precisa ser feito e por quê.
 
+## Contexto
+O que foi levantado antes de começar (cenário, restrições, links). Opcional; preenchido no
+mapeamento da missão, ainda em `pendentes/`.
+
 ## Critérios de pronto
 - [ ] ...
 

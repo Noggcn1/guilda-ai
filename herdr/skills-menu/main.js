@@ -4,11 +4,12 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { appHome, exec, theme, checking } from "herdr";
+import { appHome, exec, theme, checking, notify } from "herdr";
 
 const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal
 const HOME = appHome();
 const SCAN = `${HOME}/mods/skills-menu/scan.mjs`;
+const SHARE = `${HOME}/mods/skills-menu/share.mjs`;
 const BG = "mods/skills-menu/bg.svg";
 const PAGE = 30;
 const SHORT = 110;
@@ -65,6 +66,26 @@ export default class Grimorio extends View {
     exec(win ? "explorer" : "xdg-open", [this.folderOf(path)]).catch(() => {});
   }
 
+  // A outra IA ainda não tem uma skill com este nome? Então dá para compartilhar com ela.
+  shareTarget(s) {
+    const other = s.ai === "claude" ? "codex" : s.ai === "codex" ? "claude" : null;
+    if (!other || this.skills.some((x) => x.ai === other && x.name === s.name)) return null;
+    return other;
+  }
+
+  // Cria a skill na outra IA (link para skills pessoais, cópia para as de plugin); não sobrescreve.
+  share(s, target, cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("node", [SHARE, s.path, target], { timeout: 20000 });
+        const out = JSON.parse(r.stdout || "{}");
+        if (!out.ok) throw new Error(out.error || "falhou");
+        notify({ title: `Skill ${s.name} compartilhada`, body: `${AIS[target].label} já pode usar (${out.modo === "link" ? "link para a original" : "cópia"}). Abra uma sessão nova para carregar.`, level: "success" });
+        this.scan(cx);
+      } catch (e) { notify({ title: "Não consegui compartilhar", body: String(e.message ?? e), level: "error" }); }
+    });
+  }
+
   matches(s) {
     const f = this.filter;
     if (f === "claude" && s.ai !== "claude") return false;
@@ -110,6 +131,12 @@ export default class Grimorio extends View {
         .child(this.badge(origem, t.dim, false))
         .when(s.shared, (el) => el.child(this.badge("⇄ compartilhada", SHARED, false))))
       .child(div().text_size(13).text_color(t.foreground).child(desc || "(sem descrição)"))
+      .when(opened && Boolean(this.shareTarget(s)), (el) => {
+        const target = this.shareTarget(s), to = AIS[target];
+        return el.child(div().id(`sh-${key}`).flex_none().px(10).h(30).flex().items_center().rounded(4).border(1).border_color(to.color).text_size(14).text_color("#10101a").bg(to.color).cursor_pointer()
+          .tooltip(s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA")
+          .on_click((_e, cx) => { cx.stop_propagation(); this.share(s, target, cx); }).child(`⇄ Usar também no ${to.label}`));
+      })
       .when(opened, (el) => el.child(h_flex().gap(8).items_center().pt(4)
         .child(div().id(`op-${key}`).flex_none().px(8).h(26).flex().items_center().rounded(4).border(1).border_color(t.border).text_size(13).cursor_pointer()
           .hover((e) => e.border_color(t.accent)).on_click((_e, cx) => { cx.stop_propagation(); this.openFolder(s.path); }).child("📂 Abrir pasta"))

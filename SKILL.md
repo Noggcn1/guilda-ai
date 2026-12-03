@@ -46,4 +46,4 @@ para `template/AGENTS.md`.
 O painel **Grimório** lista as skills instaladas na máquina (Claude, Codex, pasta comum `~/.agents/skills`
 e plugins), com busca, filtros (Claude, Codex, Plugins, Compartilhadas) e a origem de cada uma; a mesma
 skill presente em mais de uma IA aparece como "⇄ compartilhada". É instalado pelo `install.mjs`
-(`herdr/skills-menu/`) e só lê, não altera nenhuma skill.
+(`herdr/skills-menu/`) e lê as skills e, no botão "⇄ Usar também no Codex/Claude", compartilha uma skill com a outra IA (`share.mjs`: link para skills pessoais, cópia para as de plugin; nunca sobrescreve).

@@ -23,6 +23,6 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
 - `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.
 - `herdr/guild-menu/` — mod do HERDR com o quadro visual.
-- `herdr/skills-menu/` — painel Grimório: skills instaladas (Claude, Codex, plugins), com as compartilhadas entre IAs. O `register.mjs` o coloca no layout e na barra de abas.
+- `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
 
 Este repositório não contém tarefas, sessões nem links pessoais.

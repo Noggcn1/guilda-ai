@@ -118,3 +118,15 @@ registro de trabalho; o código e a documentação do projeto sobem apenas no re
 - Quando a pessoa pedir uma atualização de **design, regra do HERDR ou lógica da guilda**,
   atualize os dois: a lógica genérica na skill (e copie `AGENTS.md` para
   `skill/template/`), os dados e o `AGENTS.md` real na base. Depois faça commit e push de ambos.
+
+## Skills (central da guilda)
+
+As skills **pessoais** de todas as IAs ficam em `skills/<nome>/` (esta pasta, versionada na base privada); as IAs
+usam links para elas (`~/.claude/skills/<nome>`, `~/.codex/skills/<nome>`). O painel Grimório (HERDR) cuida disso:
+
+- skill pessoal nova em qualquer IA é movida para `skills/` e o lugar original vira link;
+- se for universal (✓ serve para as duas IAs), ganha link nas duas sozinha; se for ⚠ (recursos de uma IA só),
+  fica **pendente** até a pessoa aprovar no Grimório;
+- skills de plugin e as sincronizadas da conta **não** entram aqui (só ficam listadas); o compartilhamento delas é manual;
+- `skills/registro.json` guarda o estado por IA; para impedir uma skill numa IA, ponha em `desativadas`.
+Nunca coloque segredos dentro de uma skill.

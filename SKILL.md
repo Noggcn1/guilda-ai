@@ -47,3 +47,10 @@ O painel **Grimório** lista as skills instaladas na máquina (Claude, Codex, pa
 e plugins), com busca, filtros (Claude, Codex, Plugins, Compartilhadas) e a origem de cada uma; a mesma
 skill presente em mais de uma IA aparece como "⇄ compartilhada". É instalado pelo `install.mjs`
 (`herdr/skills-menu/`) e lê as skills e, no botão "⇄ Usar também no Codex/Claude", compartilha uma skill com a outra IA (`share.mjs`: link para skills pessoais, cópia para as de plugin; nunca sobrescreve).
+
+### Central de skills
+
+O Grimório roda o `sync.mjs` ao abrir e a cada minuto: skills pessoais novas (em `~/.claude/skills` ou
+`~/.codex/skills`) são movidas para `<base>/skills/` e viram links; as universais (✓) são ligadas nas duas
+IAs; as ⚠ ficam **pendentes** até aprovar no painel. Skills de plugin e sincronizadas não são movidas.
+Detalhes e como desativar uma skill numa IA: `template/skills/README.md`.

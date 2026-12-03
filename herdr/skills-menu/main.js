@@ -8,7 +8,7 @@ import { appHome, exec, theme, checking, notify } from "herdr";
 
 const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal
 const HOME = appHome();
-const SCAN = `${HOME}/mods/skills-menu/scan.mjs`;
+const SYNC = `${HOME}/mods/skills-menu/sync.mjs`;
 const SHARE = `${HOME}/mods/skills-menu/share.mjs`;
 const BG = "mods/skills-menu/bg.svg";
 const PAGE = 30;
@@ -34,6 +34,8 @@ const FILTERS = [
   { id: "codex", label: "Codex" },
   { id: "plugin", label: "Plugins" },
   { id: "shared", label: "Compartilhadas" },
+  { id: "central", label: "Central" },
+  { id: "pending", label: "Pendentes" },
 ];
 
 export default class Grimorio extends View {
@@ -48,17 +50,26 @@ export default class Grimorio extends View {
     this.search.on("change", (_e, cx) => { this.shown = PAGE; cx.notify(); });
     if (checking()) { this.loading = false; return; }
     this.scan(cx);
+    // Skill nova que aparecer em qualquer IA é pega aqui: pessoais vão para a central e as ✓ são compartilhadas.
+    cx.timer.every(60000, (cx) => this.scan(cx, true));
   }
 
-  scan(cx) {
-    this.loading = true;
-    cx.notify();
+  // Roda o sync.mjs (move/compartilha o que for automático) e lê o resultado já classificado.
+  scan(cx, silent = false) {
+    if (this.busy) return;
+    this.busy = true;
+    if (!silent) { this.loading = true; cx.notify(); }
     cx.spawn(async (cx) => {
       try {
-        const r = await exec("node", [SCAN], { timeout: 20000 });
-        if (r.code === 0) { this.skills = JSON.parse(r.stdout || "[]"); this.error = null; }
-        else this.error = "Não consegui ler as skills.";
-      } catch { this.error = "Não consegui ler as skills (Node.js no PATH?)."; }
+        const r = await exec("node", [SYNC], { timeout: 60000 });
+        if (r.code === 0) {
+          const out = JSON.parse(r.stdout || "{}");
+          this.skills = out.skills ?? [];
+          this.error = null;
+          for (const a of out.acoes ?? []) notify({ title: "Grimório", body: a, level: /não /.test(a) ? "error" : "success" });
+        } else this.error = "Não consegui ler as skills.";
+      } catch { if (!silent) this.error = "Não consegui ler as skills (Node.js no PATH?)."; }
+      this.busy = false;
       this.loading = false;
       cx.notify();
     });
@@ -99,12 +110,14 @@ export default class Grimorio extends View {
     if (f === "codex" && s.ai !== "codex") return false;
     if (f === "plugin" && s.origem !== "plugin") return false;
     if (f === "shared" && !s.shared) return false;
+    if (f === "central" && !s.central) return false;
+    if (f === "pending" && !s.pendente) return false;
     const q = this.search.value().trim().toLowerCase();
     return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.plugin.toLowerCase().includes(q);
   }
 
   count(id) {
-    const keep = { all: () => true, claude: (s) => s.ai === "claude", codex: (s) => s.ai === "codex", plugin: (s) => s.origem === "plugin", shared: (s) => s.shared };
+    const keep = { all: () => true, claude: (s) => s.ai === "claude", codex: (s) => s.ai === "codex", plugin: (s) => s.origem === "plugin", shared: (s) => s.shared, central: (s) => s.central, pending: (s) => Boolean(s.pendente) };
     return this.skills.filter(keep[id]).length;
   }
 
@@ -143,10 +156,12 @@ export default class Grimorio extends View {
         .child(div().flex_none().text_size(13).text_color(t.dim).child(opened ? "▾" : "▸")))
       .child(h_flex().gap(6).items_center().flex_wrap()
         .child(this.badge(ai.label, ai.color, true))
-        .child(this.badge(origem, t.dim, false))
+        .child(this.badge(origem, t.dim, false, s.central ? { id: `or-${key}`, tip: "Guardada na central da guilda (base privada); as IAs usam links para ela" } : {}))
+        .when(s.central, (el) => el.child(this.badge("📚 central", "#d9b36a", false)))
         // Ao lado da origem: o botão de compartilhar; depois do clique vira "compartilhada".
-        .when(Boolean(target), (el) => el.child(this.badge(`⇄ usar no ${AIS[target]?.label}`, AIS[target]?.color, true, {
-          id: `sh-${key}`, tip: s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA",
+        // Skill ⚠ da central fica pendente até você aprovar aqui.
+        .when(Boolean(target), (el) => el.child(this.badge(`${s.central && s.portabilidade !== "universal" ? "⏳ aprovar no" : "⇄ usar no"} ${AIS[target]?.label}`, AIS[target]?.color, true, {
+          id: `sh-${key}`, tip: s.central ? (s.portabilidade === "universal" ? "Cria o link na outra IA" : "Usa recursos de uma IA só: aprove para criar o link na outra IA") : s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA",
           onClick: (cx) => this.share(s, target, cx) })))
         .when(s.shared, (el) => el.child(this.badge("⇄ compartilhada", SHARED, false))))
       // Dá para usar nas duas IAs? Heurística pelos sinais encontrados no SKILL.md.

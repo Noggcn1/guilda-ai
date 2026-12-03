@@ -6,7 +6,7 @@
 //     enxergam sempre a mesma versão; se o sistema não permitir, copia a pasta;
 //   - skill de plugin ou sincronizada: copia a pasta (o original pode mudar de lugar nas atualizações).
 // Nunca sobrescreve: se o destino já existe, falha. Só aceita skills dentro de ~/.claude, ~/.codex ou ~/.agents.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
@@ -40,7 +40,7 @@ try {
   const pessoal = /[\\/]\.(claude|codex|agents)[\\/]skills[\\/][^\\/]+$/.test(origem) && !/[\\/]synced[\\/]/.test(origem);
   let modo = "copia";
   if (pessoal) {
-    try { symlinkSync(origem, destino, "junction"); modo = "link"; } catch { /* sem permissão: copia */ }
+    try { symlinkSync(realpathSync(origem), destino, "junction"); modo = "link"; } catch { /* sem permissão: copia */ }
   }
   if (modo === "copia") copiar(origem, destino);
   process.stdout.write(JSON.stringify({ ok: true, modo, destino }));

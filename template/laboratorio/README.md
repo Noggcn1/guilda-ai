@@ -15,5 +15,5 @@ Onde fica o resultado:
 - **Skill:** `skills/<nome>/` (a central; o Grimório liga nas IAs sozinho quando for universal).
 - **Plugin:** `plugins/<nome>/` (versionado na base privada; a IA explica como instalar e testar).
 
-Rascunho (frontmatter): `nome`, `tipo` (skill | plugin), `ias` (claude | codex | ambas),
+Rascunho (frontmatter): `nome`, `tipo` (skill | plugin), `ias` (sempre `ambas`: tudo é universal),
 `status` (ritual | gerada), `criada`, `atualizada`. Quem gerar o resultado muda `status` para `gerada`.

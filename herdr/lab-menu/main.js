@@ -30,18 +30,12 @@ const TIPOS = {
     out: "plugins/<nome>/",
   },
 };
-const IAS = {
-  ambas: { label: "Claude + Codex", color: "#5ad1d1" },
-  claude: { label: "Claude", color: "#f2c14e" },
-  codex: { label: "Codex", color: "#c58bff" },
-};
 
 export default class Laboratorio extends View {
   init(_props, cx) {
     this.data = null;
     this.error = null;
     this.tipo = "skill";
-    this.ias = "ambas";
     this.helpOpen = true;
     this.resuming = null; // arquivo do rascunho com o menu "retomar com" aberto
     this.nome = InputState.new({ placeholder: "Nome (ex.: resumo-de-reuniao)" });
@@ -74,8 +68,7 @@ export default class Laboratorio extends View {
 
   prompt(d, resume) {
     const t = TIPOS[d.tipo];
-    const para = d.ias === "ambas" ? "o Claude e o Codex" : d.ias === "claude" ? "o Claude" : "o Codex";
-    return `Você é o Alquimista da guilda. ${resume ? "Vamos retomar" : "Vamos começar"} o ritual para criar ${d.tipo === "plugin" ? "um plugin" : "uma skill"} chamado "${d.nome}", para ${para}. Leia o AGENTS.md, laboratorio/roteiro-ritual.md, laboratorio/guia-${d.tipo}.md e o rascunho laboratorio/rascunhos/${d.file}. Siga o roteiro: uma pergunta por vez, proponha melhorias a cada versão e só gere os arquivos finais quando eu aprovar. O resultado vai em ${t.out.replace("<nome>", d.nome)}.`;
+    return `Você é o Alquimista da guilda. ${resume ? "Vamos retomar" : "Vamos começar"} o ritual para criar ${d.tipo === "plugin" ? "um plugin" : "uma skill"} chamado "${d.nome}". Tudo que a guilda cria vale para qualquer IA (Claude, Codex ou outra): escreva de forma universal, sem recursos de uma IA só. Leia o AGENTS.md, laboratorio/roteiro-ritual.md, laboratorio/guia-${d.tipo}.md e o rascunho laboratorio/rascunhos/${d.file}. Siga o roteiro: uma pergunta por vez, proponha melhorias a cada versão e só gere os arquivos finais quando eu aprovar. O resultado vai em ${t.out.replace("<nome>", d.nome)}.`;
   }
 
   open(d, agent, resume) {
@@ -87,10 +80,10 @@ export default class Laboratorio extends View {
     if (!nome) { notify({ title: "Falta o nome", body: "Dê um nome curto para a criação.", level: "error" }); return; }
     cx.spawn(async (cx) => {
       try {
-        const r = await this.lab_(["add", nome, this.tipo, this.ias, ideia]);
+        const r = await this.lab_(["add", nome, this.tipo, "ambas", ideia]);
         this.nome.set_value("");
         this.ideia.set_value("");
-        this.open({ file: r.file, nome: r.nome, tipo: this.tipo, ias: this.ias }, agent, false);
+        this.open({ file: r.file, nome: r.nome, tipo: this.tipo }, agent, false);
         await this.refresh(cx);
       } catch (e) { notify({ title: "Não consegui criar o rascunho", body: String(e.message ?? e), level: "error" }); }
       cx.notify();
@@ -134,7 +127,7 @@ export default class Laboratorio extends View {
   }
 
   draftRow(d, t) {
-    const k = TIPOS[d.tipo], ia = IAS[d.ias] ?? IAS.ambas;
+    const k = TIPOS[d.tipo];
     const done = d.status === "gerada";
     const badge = (text, color, filled) => div().flex_none().px(6).py(1).rounded(3).border(1).border_color(color).text_size(12)
       .text_color(filled ? "#10101a" : color).bg(filled ? color : "#00000000").child(text);
@@ -142,7 +135,6 @@ export default class Laboratorio extends View {
       .child(div().text_size(16).text_color(k.color).child(d.nome))
       .child(h_flex().gap(6).items_center().flex_wrap()
         .child(badge(`${k.icon} ${k.label}`, k.color, true))
-        .child(badge(ia.label, ia.color, false))
         .child(badge(done ? "✨ gerada" : "🧪 em ritual", done ? "#4fd18b" : "#ffb347", false)))
       .child(h_flex().gap(6).items_center().flex_wrap()
         .child(this.btn(`rs-${d.file}`, done ? "↺ Refinar com IA" : "↺ Retomar com IA", false, k.color, (cx) => { this.resuming = this.resuming === d.file ? null : d.file; cx.notify(); }))
@@ -163,8 +155,6 @@ export default class Laboratorio extends View {
     const form = v_flex().flex_none().px(10).py(6).gap(8)
       .child(this.group("O que vamos criar?", Object.entries(TIPOS).map(([id, k]) =>
         this.btn(`tp-${id}`, `${k.icon} ${k.label}`, this.tipo === id, k.color, (cx) => { this.tipo = id; cx.notify(); })), t))
-      .child(this.group("Para qual IA?", Object.entries(IAS).map(([id, i]) =>
-        this.btn(`ia-${id}`, i.label, this.ias === id, i.color, (cx) => { this.ias = id; cx.notify(); })), t))
       .child(this.helpCard(t))
       .child(Input.new(this.nome).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
       .child(Input.new(this.ideia).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))

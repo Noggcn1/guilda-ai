@@ -15,7 +15,7 @@ Responda em português do Brasil, com acentuação correta.
 3. **Entradas e saídas:** o que recebe e o que entrega? Formato? Dê um exemplo real.
 4. **Passos e regras:** o processo ideal, o que nunca fazer, exceções.
 5. **Recursos:** precisa de script, arquivo de modelo, conexão externa? O que é exato e o que é julgamento?
-6. **Para quais IAs:** Claude, Codex ou ambas? (Para o Grimório marcar ✓, evite recursos de uma IA só.)
+6. **Universal:** tudo que a guilda cria vale para qualquer IA (Claude, Codex ou outra); não pergunte a IA de destino. Evite recursos de uma IA só para o Grimório marcar ✓.
 7. **Nome:** minúsculas com hífens, curto e claro.
 Registre perguntas e respostas no rascunho, na seção "Perguntas e respostas".
 

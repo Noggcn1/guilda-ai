@@ -3,7 +3,7 @@
 //   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +27,15 @@ rl.close();
 
 // 1) Base: copia o modelo sem sobrescrever nada.
 mkdirSync(base, { recursive: true });
-cpSync(join(AQUI, "template"), base, { recursive: true, force: false, errorOnExist: false });
+function copiar(de, para) {
+  mkdirSync(para, { recursive: true });
+  for (const e of readdirSync(de, { withFileTypes: true })) {
+    const a = join(de, e.name), b = join(para, e.name);
+    if (e.isDirectory()) copiar(a, b);
+    else if (!existsSync(b)) writeFileSync(b, readFileSync(a)); // nunca sobrescreve
+  }
+}
+copiar(join(AQUI, "template"), base);
 console.log(`Base pronta em: ${base}`);
 
 // 2) Painel do HERDR: copia o mod trocando os marcadores pelo caminho da base.
@@ -41,6 +49,6 @@ if (herdr) {
     t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
     writeFileSync(alvo, t);
   }
-  console.log(`Painel Administração instalado em: ${destino} (reinicie o HERDR)`);
+  console.log(`Painel Salão da Guilda instalado em: ${destino} (reinicie o HERDR)`);
 }
 console.log("Pronto. Abra o terminal na pasta da base e inicie `claude` ou `codex`.");

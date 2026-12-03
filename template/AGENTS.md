@@ -34,7 +34,8 @@ agente: claude | codex | pessoa | (vazio se ninguém pegou)
 projeto: nome-do-projeto ou caminho
 tipo: task | estudo | analise | correcao | melhoria
 dificuldade: 1 a 5 (estrelas)
-forma: (vazio = missão) | dungeon (quando tem projeto: várias threads)
+forma: (vazio = missão) | dungeon (várias threads) | suporte (apoio a outra pessoa)
+para: (só em suporte) nome da pessoa apoiada
 criada: 2026-12-03
 atualizada: 2026-12-03
 ---
@@ -59,10 +60,14 @@ Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 (só em dungeon) uma linha por thread: "- AAAA-MM-DD (agente): foco da thread".
 ```
 
-**Dungeon:** missão ligada a um projeto (`projeto:` preenchido) é uma dungeon, que reúne várias
-threads em paralelo ou em sequência. Cada thread nova registra uma linha em `## Threads` com
-o foco, e o Andamento continua sendo o diário da dungeon inteira. Missão sem projeto não tem
-`## Threads`.
+**Forma** (cada uma com a sua cor no painel): **missão** (azul) é a tarefa comum; **dungeon**
+(roxo) reúne várias threads em paralelo ou em sequência: cada thread nova registra uma linha em
+`## Threads` com o foco, e o Andamento continua sendo o diário da dungeon inteira; **suporte**
+(verde) é apoio a outra pessoa (`para:`): explique o que fizer de modo que ela consiga seguir
+sozinha depois. Só a dungeon tem `## Threads`.
+
+**Privacidade:** tarefas, missões, dungeons, threads e resumos de sessão são sempre privados:
+vivem só na base privada, nunca no repositório público da skill nem no repositório de um projeto.
 
 **Dificuldade** (1 a 5): 1 trivial · 2 simples · 3 média · 4 difícil · 5 muito difícil/arriscada.
 Renomear uma missão muda só o `titulo:` (o nome do arquivo não muda).

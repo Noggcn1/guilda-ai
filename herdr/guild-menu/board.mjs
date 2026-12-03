@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Quadro da guilda: tarefas em Markdown dentro de <GUILDA_DIR>/tarefas/<status>/.
 //   node board.mjs list                 -> JSON com as tarefas por status
-//   node board.mjs add <titulo> [tipo] [projeto]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
+//   node board.mjs add <titulo> [tipo] [projeto] [dificuldade] [forma] [para]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -9,6 +9,7 @@ import { join, basename } from "node:path";
 
 const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const STATUS = ["pendentes", "em-andamento", "concluidas"];
+const FORMAS = ["missao", "dungeon", "suporte"]; // missão comum, dungeon (várias threads) ou suporte a outra pessoa
 const TYPES = ["task", "estudo", "analise", "correcao", "melhoria"];
 const today = () => new Date().toISOString().slice(0, 10);
 const dir = (s) => join(ROOT, "tarefas", s);
@@ -50,7 +51,7 @@ function list() {
       const threads = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).length;
       const nivel = Number.parseInt(fm.dificuldade, 10);
       return {
-        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", threads,
+        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", threads,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
         agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task",
@@ -68,7 +69,9 @@ function slug(t) {
     .replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "tarefa";
 }
 
-function add(titulo, tipo, projeto, dificuldade) {
+function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
+  const forma = FORMAS.includes(formaIn) ? formaIn : "missao";
+  const para = forma === "suporte" ? String(paraIn ?? "").replace(/[\r\n]+/g, " ").trim() : "";
   const nivel = Math.min(5, Math.max(1, Number.parseInt(dificuldade, 10) || 1));
   const proj = (projeto ?? "").trim();
   if (proj && !existsSync(join(ROOT, "projetos", basename(proj)))) throw new Error("projeto não adotado (rode adopt.mjs)");
@@ -78,7 +81,7 @@ function add(titulo, tipo, projeto, dificuldade) {
   mkdirSync(dir("pendentes"), { recursive: true });
   let name = `${today()}-${slug(t)}.md`, n = 2;
   while (STATUS.some((s) => existsSync(join(dir(s), name)))) name = `${today()}-${slug(t)}-${n++}.md`;
-  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${proj ? "forma: dungeon\n" : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n${proj ? "\n## Threads\n" : ""}`;
+  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${forma !== "missao" ? `forma: ${forma}\n` : ""}${para ? `para: ${para}\n` : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n${forma === "dungeon" ? "\n## Threads\n" : ""}`;
   writeFileSync(join(dir("pendentes"), name), body, { flag: "wx" });
   return { file: name };
 }
@@ -113,7 +116,7 @@ function move(file, to) {
 
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c, process.argv[6]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : list();
+  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

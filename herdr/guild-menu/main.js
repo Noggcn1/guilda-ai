@@ -19,7 +19,14 @@ const COLUMNS = [
 const DONE_SHOWN = 5;
 const GOLD = "#f2c14e";
 // Pergaminho: cada missão é um cartão de papel com tinta marrom.
-const PAPER = "#e6d3a3", PAPER_DONE = "#bfae86", INK = "#3b2a14", INK_DIM = "#7a6444", EDGE = "#8b6b3d", GOLD_INK = "#8a5a00", STAR = "#b8860b";
+const PAPER = "#f3e8c8", PAPER_DONE = "#d2c5a2", INK = "#24170a", INK_DIM = "#66512f", EDGE = "#8b6b3d", GOLD_INK = "#7d5000", STAR = "#b07a00";
+// Forma da missão: cada uma com a sua cor (c = no pergaminho, bright = no fundo escuro).
+const FORMS = [
+  { id: "missao", label: "Missão", icon: "⚔", c: "#1f5f9e", bright: "#5aa9ff" },
+  { id: "dungeon", label: "Dungeon", icon: "🏰", c: "#7a2fa6", bright: "#c58bff" },
+  { id: "suporte", label: "Suporte", icon: "🤝", c: "#1f7a48", bright: "#4fd18b" },
+];
+const FORM = Object.fromEntries(FORMS.map((f) => [f.id, f]));
 // Os ids ficam iguais aos da frontmatter (tipo:); só os nomes mudam.
 const KINDS = [
   { id: "task", label: "Missão", short: "Missão" },
@@ -39,6 +46,8 @@ export default class Salao extends View {
     this.boardType = "task";
     this.boardProject = "";     // projeto da nova missão ("" = só da guilda)
     this.boardLevel = 3;        // dificuldade da nova missão (1 a 5 estrelas)
+    this.boardForm = "missao";  // missao | dungeon | suporte
+    this.paraInput = InputState.new({ placeholder: "Apoio para quem? (nome da pessoa)" });
     this.renaming = null;       // arquivo da missão sendo renomeada
     this.renameInput = InputState.new({ placeholder: "Novo nome… (Enter salva)" });
     this.renameInput.on("submit", (_e, cx) => this.saveRename(cx));
@@ -72,7 +81,8 @@ export default class Salao extends View {
     if (!title) return;
     cx.spawn(async (cx) => {
       try {
-        await this.board_(["add", title, this.boardType, this.boardProject, String(this.boardLevel)]);
+        await this.board_(["add", title, this.boardType, this.boardProject, String(this.boardLevel), this.boardForm, this.paraInput.value().trim()]);
+        this.paraInput.set_value("");
         this.boardInput.set_value("");
         await this.loadBoard();
       } catch (e) { notify({ title: "Não consegui forjar a missão", body: String(e.message ?? e), level: "error" }); }
@@ -116,7 +126,8 @@ export default class Salao extends View {
   // Abre uma aba na sede da guilda com a IA já recebendo a missão (ela segue o AGENTS.md).
   delegate(task, agent) {
     this.delegating = null;
-    const thread = task.dungeon ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.` : "";
+    const thread = task.forma === "dungeon" ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.`
+      : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
     run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: [...task.titulo].slice(0, 24).join("") });
   }
@@ -151,11 +162,16 @@ export default class Salao extends View {
   boardRows(t) {
     const b = this.board;
     if (this.boardError) return [div().px(14).py(4).text_size(14).text_color(t.ansi1).child(this.boardError)];
-    const dungeon = Boolean(this.boardProject);
     const input = v_flex().id("board-new").flex_none().px(10).py(4).gap(6)
       .child(Input.new(this.boardInput).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
       .child(h_flex().gap(6).items_center().flex_wrap()
         .children(KINDS.map((k) => this.chip(`bt-${k.id}`, k.label, this.boardType === k.id, t, (cx) => { this.boardType = k.id; cx.notify(); }))))
+      .child(h_flex().gap(6).items_center().flex_wrap()
+        .child(div().text_size(14).text_color(t.dim).child("Forma:"))
+        .children(FORMS.map((f) => div().id(`bf-${f.id}`).flex_none().px(8).h(26).flex().items_center().border(1).text_size(14).cursor_pointer()
+          .border_color(f.bright).text_color(this.boardForm === f.id ? "#10101a" : f.bright).bg(this.boardForm === f.id ? f.bright : `${t.background}99`)
+          .on_click((_e, cx) => { this.boardForm = f.id; cx.notify(); }).child(`${f.icon} ${f.label}`))))
+      .when(this.boardForm === "suporte", (el) => el.child(Input.new(this.paraInput).h(32).px(8).border(1).border_color(FORM.suporte.bright).bg(`${t.background}cc`).text_size(14).text_color(t.foreground)))
       .when((b?.projetos ?? []).length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap()
         .child(div().text_size(14).text_color(t.dim).child("Projeto:"))
         .children(["", ...b.projetos].map((p) => this.chip(`bp-${p || "guilda"}`, p || "Guilda", this.boardProject === p, t, (cx) => { this.boardProject = p; cx.notify(); })))))
@@ -165,7 +181,7 @@ export default class Salao extends View {
           .text_color(n <= this.boardLevel ? GOLD : t.dim).tooltip(`Nível ${n}`)
           .on_click((_e, cx) => { this.boardLevel = n; cx.notify(); }).child(n <= this.boardLevel ? "★" : "☆"))))
       .child(h_flex().items_center().child(div().flex_1())
-        .child(this.chip("board-add", dungeon ? "🏰 Forjar dungeon" : "⚒ Forjar missão", false, t, (cx) => this.addBoard(cx))));
+        .child(this.chip("board-add", "⚒ Forjar", false, t, (cx) => this.addBoard(cx))));
     const columns = COLUMNS.flatMap((col) => {
       const all = b?.[col.id] ?? [];
       const shown = col.id === "concluidas" && !this.allDone ? all.slice(0, DONE_SHOWN) : all;
@@ -202,7 +218,7 @@ export default class Salao extends View {
         ? [act("back", "↩", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
         : [act("reopen", "↺ Reabrir", "Reabrir a missão (ainda precisa de ajustes)", (cx) => this.moveBoard(task.file, "em-andamento", cx))];
-    if (!done) actions.unshift(act("delegate", "⚔", task.dungeon ? "Enviar um herói (abre uma nova thread)" : "Enviar um herói (IA)", menu("campanha")));
+    if (!done) actions.unshift(act("delegate", "⚔", task.forma === "dungeon" ? "Enviar um herói (abre uma nova thread)" : "Enviar um herói (IA)", menu("campanha")));
     actions.unshift(act("rename", "✎", "Renomear a missão", (cx) => this.startRename(task, cx)));
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
@@ -210,19 +226,24 @@ export default class Salao extends View {
       div().id(`star-${n}-${task.file}`).flex_none().text_size(18).cursor_pointer().text_color(n <= task.dificuldade ? STAR : INK_DIM)
         .tooltip(`Dificuldade ${n} de 5 (clique para mudar)`)
         .on_click((_e, cx) => { cx.stop_propagation(); this.setLevel(task.file, n, cx); }).child(n <= task.dificuldade ? "★" : "☆")));
-    const info = h_flex().flex_none().gap(8).items_center()
+    const form = FORM[task.forma] ?? FORM.missao;
+    const detail = task.forma === "dungeon" ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
+      : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
+    const info = h_flex().flex_none().gap(8).items_center().flex_wrap()
+      .child(div().flex_none().px(6).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).border(1).border_color(INK).text_size(12).text_color(INK).child((kind ? kind.label : "Missão").toUpperCase()))
       .child(stars)
-      .when(task.dungeon, (el) => el.child(div().flex_none().text_size(13).text_color(INK).child(`🏰 ${projeto || "dungeon"} · ${task.threads} thread${task.threads === 1 ? "" : "s"}`)))
-      .when(!task.dungeon && Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))
+      .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))
       .when(Boolean(task.agente), (el) => el.child(div().flex_none().text_size(14).text_color(GOLD_INK).child(`⚔ ${task.agente}`)));
 
-    const card = v_flex().id(`task-${task.file}`).flex_none().px(10).py(6).gap(2).bg(paper).border(1).border_color(EDGE).cursor_pointer()
+    const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()
       .tooltip("Abrir o pergaminho da missão").on_click(() => this.openPath(task.path))
-      .child(h_flex().gap(6).items_center()
-        .child(div().flex_1().min_w(0).truncate().text_size(16).text_color(done ? INK_DIM : INK).child(task.titulo))
-        .children(actions))
-      .child(info);
+      .child(div().w(6).flex_none().bg(form.c))
+      .child(v_flex().flex_1().min_w(0).px(10).py(6).gap(2)
+        .child(h_flex().gap(6).items_center()
+          .child(div().flex_1().min_w(0).truncate().text_size(16).text_color(done ? INK_DIM : INK).child(task.titulo))
+          .children(actions))
+        .child(info));
     const rows = [div().flex_none().px(10).pb(6).child(card)];
     if (this.renaming === task.file) {
       rows.push(h_flex().id(`ren-${task.file}`).flex_none().px(10).pb(6).gap(6).items_center()
@@ -232,7 +253,7 @@ export default class Salao extends View {
     if (this.delegating?.file !== task.file) return rows;
     const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center()
-      .child(div().text_size(14).text_color(t.dim).child(this.delegating.mode === "mapa" ? "Mapear com:" : task.dungeon ? "Nova thread com:" : "Herói:"))
+      .child(div().text_size(14).text_color(t.dim).child(this.delegating.mode === "mapa" ? "Mapear com:" : task.forma === "dungeon" ? "Nova thread com:" : "Herói:"))
       .child(this.chip(`dc-${task.file}`, "Claude", false, t, () => go("claude")))
       .child(this.chip(`dx-${task.file}`, "Codex", false, t, () => go("codex")))];
   }

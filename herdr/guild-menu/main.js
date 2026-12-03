@@ -167,7 +167,7 @@ export default class Salao extends View {
       : task.status === "em-andamento"
         ? [act("back", "↩", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
-        : [act("reopen", "↺", "Reabrir a missão", (cx) => this.moveBoard(task.file, "em-andamento", cx))];
+        : [act("reopen", "↺ Reabrir", "Reabrir a missão (ainda precisa de ajustes)", (cx) => this.moveBoard(task.file, "em-andamento", cx))];
     if (task.status !== "concluidas") {
       actions.unshift(act("delegate", "⚔", "Enviar um herói (IA)", menu("campanha")));
     }
@@ -176,13 +176,20 @@ export default class Salao extends View {
       .on_click(() => this.openPath(task.path))
       .child(div().size(7).flex_none().bg(color))
       .child(div().flex_1().min_w(0).truncate().text_size(15).text_color(task.status === "concluidas" ? t.dim : t.foreground).child(task.titulo))
-      .when(Boolean(kind) && kind.id !== "task", (el) => el.child(div().flex_none().px(4).border(1).border_color(t.accent).text_size(12).text_color(t.accent).child(kind.short)))
-      .when(Boolean(task.projeto), (el) => el.child(div().flex_none().px(4).border(1).border_color(t.ansi5 ?? t.dim).text_size(12).text_color(t.ansi5 ?? t.dim).child(task.projeto)))
-      .when(Boolean(task.agente), (el) => el.child(div().flex_none().text_size(13).text_color(t.dim).child(task.agente)))
       .children(actions);
-    if (this.delegating?.file !== task.file) return [row];
+    // Segunda linha: tipo, projeto (só o nome) e a IA que pegou (dourado).
+    const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
+    const GOLD = "#f2c14e";
+    const info = (Boolean(kind) && kind.id !== "task") || projeto || task.agente
+      ? h_flex().flex_none().pl(35).pr(8).pb(3).gap(6).items_center()
+          .when(Boolean(kind) && kind.id !== "task", (el) => el.child(div().flex_none().px(4).border(1).border_color(t.accent).text_size(12).text_color(t.accent).child(kind.short)))
+          .when(Boolean(projeto), (el) => el.child(div().flex_none().px(4).border(1).border_color(t.dim).text_size(12).text_color(t.dim).child(projeto)))
+          .when(Boolean(task.agente), (el) => el.child(div().flex_none().text_size(13).text_color(GOLD).child(`⚔ ${task.agente}`)))
+      : null;
+    const rows = info ? [row, info] : [row];
+    if (this.delegating?.file !== task.file) return rows;
     const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
-    return [row, h_flex().id(`deleg-${task.file}`).flex_none().pl(32).pr(8).py(4).gap(6).items_center()
+    return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(32).pr(8).py(4).gap(6).items_center()
       .child(div().text_size(14).text_color(t.dim).child(this.delegating.mode === "mapa" ? "Mapear com:" : "Herói:"))
       .child(this.chip(`dc-${task.file}`, "Claude", false, t, () => go("claude")))
       .child(this.chip(`dx-${task.file}`, "Codex", false, t, () => go("codex")))];

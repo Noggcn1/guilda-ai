@@ -220,8 +220,21 @@ export default class Salao extends View {
         ? [act("delegate", task.forma === "dungeon" ? "⚔ Nova thread" : "⚔ Herói", task.forma === "dungeon" ? "Enviar um herói (abre uma nova thread)" : "Enviar um herói (IA)", menu("campanha")),
            act("back", "↩ Voltar", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓ Cumprir", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
-        : [act("reopen", "↺ Reabrir", "Reabrir a missão (ainda precisa de ajustes)", (cx) => this.moveBoard(task.file, "em-andamento", cx))];
-    actions.push(act("rename", "✎ Renomear", "Renomear a missão", (cx) => this.startRename(task, cx)));
+        : [];
+    // Concluída: só o símbolo de reabrir, no canto do cartão.
+    const reopen = div().id(`reopen-${task.file}`).flex_none().px(6).text_size(22).text_color(INK_DIM).cursor_pointer()
+      .tooltip("Reabrir a missão (ainda precisa de ajustes)").hover((el) => el.text_color(INK))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.moveBoard(task.file, "em-andamento", cx); }).child("↺");
+    // Clicar no nome edita (renomeia) a missão.
+    const title = this.renaming === task.file
+      ? h_flex().gap(6).items_center()
+          .child(div().flex_1().child(Input.new(this.renameInput).h(32).px(8).border(1).border_color(EDGE).bg("#fffaf0").text_size(16).text_color(INK)))
+          .child(act("rs", "Salvar", "Salvar o novo nome (Enter)", (cx) => this.saveRename(cx)))
+      : h_flex().gap(6).items_start()
+          .child(div().id(`name-${task.file}`).flex_1().min_w(0).text_size(17).text_color(done ? INK_DIM : INK).cursor_pointer()
+            .tooltip("Clique para renomear").hover((el) => el.text_color("#000000"))
+            .on_click((_e, cx) => { cx.stop_propagation(); this.startRename(task, cx); }).child(task.titulo))
+          .when(done, (el) => el.child(reopen));
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
     const stars = h_flex().flex_none().items_center().children([1, 2, 3, 4, 5].map((n) =>
@@ -236,10 +249,10 @@ export default class Salao extends View {
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))
       .child(stars)
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)));
-    // Selo dourado da IA que pegou a missão.
+    // A IA que pegou a missão: só o nome, em dourado e maior.
     const selo = task.agente
-      ? h_flex().flex_none().gap(6).items_center()
-          .child(div().flex_none().px(8).py(1).rounded(10).bg(GOLD).border(1).border_color(GOLD_INK).text_size(13).text_color("#3b2400").child(`⚔ ${task.agente}`))
+      ? h_flex().flex_none().gap(8).items_center()
+          .child(div().flex_none().text_size(19).text_color(GOLD_INK).child(task.agente))
           .child(div().flex_none().text_size(12).text_color(INK_DIM).child(`atualizada ${task.atualizada}`))
       : null;
 
@@ -247,16 +260,11 @@ export default class Salao extends View {
       .tooltip("Abrir o pergaminho da missão").on_click(() => this.openPath(task.path))
       .child(div().w(6).flex_none().bg(form.c))
       .child(v_flex().flex_1().min_w(0).px(10).py(8).gap(6)
-        .child(div().text_size(17).text_color(done ? INK_DIM : INK).child(task.titulo))
+        .child(title)
         .child(info)
         .when(Boolean(selo), (el) => el.child(selo))
-        .child(h_flex().gap(6).items_center().flex_wrap().pt(6).border_t(1).border_color(`${EDGE}66`).children(actions)));
+        .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(6).border_t(1).border_color(`${EDGE}66`).children(actions))));
     const rows = [div().flex_none().px(10).pb(6).child(card)];
-    if (this.renaming === task.file) {
-      rows.push(h_flex().id(`ren-${task.file}`).flex_none().px(10).pb(6).gap(6).items_center()
-        .child(div().flex_1().child(Input.new(this.renameInput).h(32).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground)))
-        .child(this.chip(`rs-${task.file}`, "Salvar", false, t, (cx) => this.saveRename(cx))));
-    }
     if (this.delegating?.file !== task.file) return rows;
     const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center()

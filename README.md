@@ -1,0 +1,25 @@
+# guilda-ai
+
+Skill + modelo da **Guilda AI**: uma pasta de tarefas, regras e contexto compartilhada entre
+IAs (Claude, Codex e outras), com o painel visual **Administração** do HERDR.
+
+## Uso
+
+```
+git clone https://github.com/Noggcn1/guilda-ai.git
+cd guilda-ai
+node install.mjs        # pergunta onde ficará a base
+```
+
+Ou com argumentos: `node install.mjs --base "/caminho/da/base" [--herdr "~/.config/herdr-app"] [--sem-herdr]`.
+
+Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude/skills/guilda-ai`.
+
+## Conteúdo
+
+- `SKILL.md` — instruções da skill.
+- `install.mjs` — instalador (pergunta o local da base; nenhum caminho fixo).
+- `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
+- `herdr/guild-menu/` — mod do HERDR com o quadro visual.
+
+Este repositório não contém tarefas, sessões nem links pessoais.

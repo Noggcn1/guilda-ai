@@ -3,6 +3,7 @@
 //   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -40,15 +41,20 @@ console.log(`Base pronta em: ${base}`);
 
 // 2) Painel do HERDR: copia o mod trocando os marcadores pelo caminho da base.
 if (herdr) {
-  const destino = join(herdr, "mods", "guild-menu");
-  mkdirSync(destino, { recursive: true });
-  for (const f of readdirSync(join(AQUI, "herdr", "guild-menu"))) {
-    const alvo = join(destino, f);
-    let t = readFileSync(join(AQUI, "herdr", "guild-menu", f), "utf8");
-    const esc = (s) => JSON.stringify(s).slice(1, -1); // vale dentro de "..." em JS
-    t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
-    writeFileSync(alvo, t);
+  const esc = (s) => JSON.stringify(s).slice(1, -1); // vale dentro de "..." em JS
+  // Mods: guild-menu (Salão da Guilda) e skills-menu (Grimório de Skills).
+  for (const mod of ["guild-menu", "skills-menu"]) {
+    const destino = join(herdr, "mods", mod);
+    mkdirSync(destino, { recursive: true });
+    for (const f of readdirSync(join(AQUI, "herdr", mod))) {
+      if (f === "register.mjs") continue; // roda abaixo, não é parte do mod
+      let t = readFileSync(join(AQUI, "herdr", mod, f), "utf8");
+      t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
+      writeFileSync(join(destino, f), t);
+    }
+    console.log(`Painel ${mod} instalado em: ${destino} (reinicie o HERDR)`);
   }
-  console.log(`Painel Salão da Guilda instalado em: ${destino} (reinicie o HERDR)`);
+  // Registra o Grimório no layout e na barra de abas (idempotente).
+  execFileSync(process.execPath, [join(AQUI, "herdr", "skills-menu", "register.mjs"), herdr], { stdio: "inherit" });
 }
 console.log("Pronto. Abra o terminal na pasta da base e inicie `claude` ou `codex`.");

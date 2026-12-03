@@ -40,3 +40,10 @@ Para adotar: `node adopt.mjs --base "<base>" --nome <projeto> --pasta "<pasta do
 - **Base (privado):** tarefas, sessões, decisões e projetos reais da pessoa.
 Ao atualizar design, regra do HERDR ou lógica, atualizar os dois e copiar o `AGENTS.md` da base
 para `template/AGENTS.md`.
+
+## Grimório de Skills (painel)
+
+O painel **Grimório** lista as skills instaladas na máquina (Claude, Codex, pasta comum `~/.agents/skills`
+e plugins), com busca, filtros (Claude, Codex, Plugins, Compartilhadas) e a origem de cada uma; a mesma
+skill presente em mais de uma IA aparece como "⇄ compartilhada". É instalado pelo `install.mjs`
+(`herdr/skills-menu/`) e só lê, não altera nenhuma skill.

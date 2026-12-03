@@ -1,0 +1,140 @@
+// Grimório: as skills instaladas nesta máquina, de todas as IAs (Claude, Codex, pasta comum) e
+// dos plugins. Mostra de onde vem cada uma e quais já existem em mais de uma IA (compartilhadas).
+// Só lê (scan.mjs); abrir a pasta usa o explorador do sistema.
+
+import { View, div, image } from "gpui-kit";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { appHome, exec, theme, checking } from "herdr";
+
+const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal
+const HOME = appHome();
+const SCAN = `${HOME}/mods/skills-menu/scan.mjs`;
+const BG = "mods/skills-menu/bg.svg";
+const PAGE = 30;
+const SHORT = 110;
+
+// Cor de cada IA (bright, para o fundo escuro).
+const AIS = {
+  claude: { label: "Claude", color: "#f2c14e" },
+  codex: { label: "Codex", color: "#c58bff" },
+  agents: { label: "Comum", color: "#4fd18b" },
+};
+const SHARED = "#5ad1d1";
+const FILTERS = [
+  { id: "all", label: "Todas" },
+  { id: "claude", label: "Claude" },
+  { id: "codex", label: "Codex" },
+  { id: "plugin", label: "Plugins" },
+  { id: "shared", label: "Compartilhadas" },
+];
+
+export default class Grimorio extends View {
+  init(_props, cx) {
+    this.skills = [];
+    this.loading = true;
+    this.error = null;
+    this.filter = "all";
+    this.shown = PAGE;
+    this.open = new Set();
+    this.search = InputState.new({ placeholder: "Buscar skill… (nome ou descrição)" });
+    this.search.on("change", (_e, cx) => { this.shown = PAGE; cx.notify(); });
+    if (checking()) { this.loading = false; return; }
+    this.scan(cx);
+  }
+
+  scan(cx) {
+    this.loading = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("node", [SCAN], { timeout: 20000 });
+        if (r.code === 0) { this.skills = JSON.parse(r.stdout || "[]"); this.error = null; }
+        else this.error = "Não consegui ler as skills.";
+      } catch { this.error = "Não consegui ler as skills (Node.js no PATH?)."; }
+      this.loading = false;
+      cx.notify();
+    });
+  }
+
+  folderOf(path) {
+    return path.replace(/[\\/]SKILL\.md$/, "");
+  }
+
+  openFolder(path) {
+    const win = typeof process !== "undefined" ? process.platform === "win32" : true;
+    exec(win ? "explorer" : "xdg-open", [this.folderOf(path)]).catch(() => {});
+  }
+
+  matches(s) {
+    const f = this.filter;
+    if (f === "claude" && s.ai !== "claude") return false;
+    if (f === "codex" && s.ai !== "codex") return false;
+    if (f === "plugin" && s.origem !== "plugin") return false;
+    if (f === "shared" && !s.shared) return false;
+    const q = this.search.value().trim().toLowerCase();
+    return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.plugin.toLowerCase().includes(q);
+  }
+
+  count(id) {
+    const keep = { all: () => true, claude: (s) => s.ai === "claude", codex: (s) => s.ai === "codex", plugin: (s) => s.origem === "plugin", shared: (s) => s.shared };
+    return this.skills.filter(keep[id]).length;
+  }
+
+  badge(text, color, filled) {
+    return div().flex_none().px(6).py(1).rounded(3).border(1).border_color(color).text_size(12)
+      .text_color(filled ? "#10101a" : color).bg(filled ? color : "#00000000").child(text);
+  }
+
+  chip(f, t) {
+    const on = this.filter === f.id;
+    return div().id(`f-${f.id}`).flex_none().px(8).h(28).flex().items_center().rounded(4).border(1).text_size(14).cursor_pointer()
+      .border_color(on ? t.accent : t.border).text_color(on ? "#10101a" : t.foreground).bg(on ? t.accent : `${t.background}99`)
+      .on_click((_e, cx) => { this.filter = f.id; this.shown = PAGE; cx.notify(); })
+      .child(`${f.label} ${this.count(f.id)}`);
+  }
+
+  row(s, t) {
+    const key = s.path;
+    const opened = this.open.has(key);
+    const ai = AIS[s.ai] ?? AIS.agents;
+    const origem = s.origem === "plugin" ? `plugin ${s.plugin}` : s.origem;
+    const desc = opened || s.description.length <= SHORT ? s.description : `${s.description.slice(0, SHORT).trimEnd()}…`;
+    return v_flex().id(`sk-${key}`).flex_none().mx(10).mb(5).px(10).py(6).gap(4).rounded(4).border(1).border_color(`${ai.color}88`)
+      .bg(`${t.background}cc`).cursor_pointer()
+      .on_click((_e, cx) => { opened ? this.open.delete(key) : this.open.add(key); cx.notify(); })
+      .child(h_flex().gap(8).items_center()
+        .child(div().flex_1().min_w(0).truncate().text_size(16).text_color(ai.color).child(s.name))
+        .child(div().flex_none().text_size(13).text_color(t.dim).child(opened ? "▾" : "▸")))
+      .child(h_flex().gap(6).items_center().flex_wrap()
+        .child(this.badge(ai.label, ai.color, true))
+        .child(this.badge(origem, t.dim, false))
+        .when(s.shared, (el) => el.child(this.badge("⇄ compartilhada", SHARED, false))))
+      .child(div().text_size(13).text_color(t.foreground).child(desc || "(sem descrição)"))
+      .when(opened, (el) => el.child(h_flex().gap(8).items_center().pt(4)
+        .child(div().id(`op-${key}`).flex_none().px(8).h(26).flex().items_center().rounded(4).border(1).border_color(t.border).text_size(13).cursor_pointer()
+          .hover((e) => e.border_color(t.accent)).on_click((_e, cx) => { cx.stop_propagation(); this.openFolder(s.path); }).child("📂 Abrir pasta"))
+        .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(this.folderOf(s.path)))));
+  }
+
+  render(cx) {
+    const t = theme();
+    const list = this.skills.filter((s) => this.matches(s));
+    const rows = list.slice(0, this.shown).map((s) => this.row(s, t));
+    const body = this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o grimório…")]
+      : this.error ? [div().px(12).py(6).text_size(14).text_color(t.ansi1).child(this.error)]
+      : [...rows,
+         ...(list.length > this.shown ? [div().id("sk-more").flex_none().px(14).py(6).text_size(14).text_color(t.accent).cursor_pointer()
+           .on_click((_e, cx) => { this.shown += PAGE; cx.notify(); }).child(`ver mais (${list.length - this.shown})`)] : []),
+         ...(!list.length ? [div().px(14).py(6).text_size(14).text_color(t.dim).child("Nenhuma skill encontrada.")] : [])];
+    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(15).text_color(t.foreground).bg(t.chrome)
+      .child(image(BG).absolute().inset_0().size_full().opacity(0.55))
+      .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
+        .child(div().flex_1().text_size(18).text_color(t.accent).child("📖 Grimório de Skills"))
+        .child(div().id("sk-refresh").flex_none().px(6).rounded(3).text_size(18).text_color(t.dim).tooltip("Reler as skills instaladas")
+          .hover((e) => e.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.scan(cx)).child("↻")))
+      .child(v_flex().flex_none().px(10).py(6).gap(6)
+        .child(Input.new(this.search).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
+        .child(h_flex().gap(6).items_center().flex_wrap().children(FILTERS.map((f) => this.chip(f, t)))))
+      .child(v_flex().flex_1().min_h(0).py(4).overflow_y_scrollbar().mode("always").children(body));
+  }
+}

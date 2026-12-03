@@ -3,7 +3,10 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { appHome, exec, run, theme, checking, notify } from "herdr";
+import { agents, appHome, exec, run, theme, checking, notify } from "herdr";
+
+// Nome da aba que a guilda abre para uma missão (serve para achar a IA que já está nela).
+const tabName = (task) => [...task.titulo].slice(0, 24).join("");
 
 const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal (prompt)
 const HOME = appHome();
@@ -129,7 +132,34 @@ export default class Salao extends View {
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: [...task.titulo].slice(0, 24).join("") });
+    run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: tabName(task) });
+  }
+
+  // Reabrir: se já existe uma IA aberta com esta missão, só volta o cartão para a campanha e
+  // vai até ela; se não existe (acabou o token, ou quer outra IA), pergunta qual usar.
+  reopen(task, cx) {
+    const live = agents().find((a) => a.tab_name === tabName(task));
+    if (live) {
+      this.moveBoard(task.file, "em-andamento", cx);
+      run("agent.focus", { terminal: live.address });
+      return;
+    }
+    const d = this.delegating;
+    this.delegating = d && d.file === task.file && d.mode === "reabrir" ? null : { file: task.file, mode: "reabrir" };
+    cx.notify();
+  }
+
+  reopenWith(task, agent, cx) {
+    this.delegating = null;
+    cx.spawn(async (cx) => {
+      try {
+        await this.board_(["move", task.file, "em-andamento"]);
+        await this.loadBoard();
+        const prompt = `A missão tarefas/em-andamento/${task.file} foi reaberta porque ainda precisa de ajustes. Leia o AGENTS.md e o arquivo da missão (Contexto, Andamento e Resultado), pergunte o que precisa mudar, registre o andamento (data e agente) e atualize o Resultado ao concluir.`;
+        run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: tabName(task) });
+      } catch (e) { notify({ title: "Não consegui reabrir a missão", body: String(e.message ?? e), level: "error" }); }
+      cx.notify();
+    });
   }
 
   // Preparação: abre a IA na sede para reunir contexto da missão ainda aberta (sem começar a campanha).
@@ -223,8 +253,8 @@ export default class Salao extends View {
         : [];
     // Concluída: só o símbolo de reabrir, no canto do cartão.
     const reopen = div().id(`reopen-${task.file}`).flex_none().px(6).text_size(22).text_color(INK_DIM).cursor_pointer()
-      .tooltip("Reabrir a missão (ainda precisa de ajustes)").hover((el) => el.text_color(INK))
-      .on_click((_e, cx) => { cx.stop_propagation(); this.moveBoard(task.file, "em-andamento", cx); }).child("↺");
+      .tooltip("Reabrir a missão (se não houver IA com ela aberta, pergunta qual usar)").hover((el) => el.text_color(INK))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.reopen(task, cx); }).child("↺");
     // Clicar no nome edita (renomeia) a missão.
     const title = this.renaming === task.file
       ? h_flex().gap(6).items_center()
@@ -260,11 +290,13 @@ export default class Salao extends View {
         .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(4).border_t(1).border_color(`${EDGE}66`).children(actions))));
     const rows = [div().flex_none().px(10).pb(5).child(card)];
     if (this.delegating?.file !== task.file) return rows;
-    const go = this.delegating.mode === "mapa" ? (a) => this.map(task, a) : (a) => this.delegate(task, a);
-    return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center()
-      .child(div().text_size(14).text_color(t.dim).child(this.delegating.mode === "mapa" ? "Mapear com:" : task.forma === "dungeon" ? "Nova thread com:" : "Herói:"))
-      .child(this.chip(`dc-${task.file}`, "Claude", false, t, () => go("claude")))
-      .child(this.chip(`dx-${task.file}`, "Codex", false, t, () => go("codex")))];
+    const mode = this.delegating.mode;
+    const go = mode === "mapa" ? (a) => this.map(task, a) : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx) : (a) => this.delegate(task, a);
+    return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center().flex_wrap()
+      .child(div().text_size(14).text_color(t.dim).child(mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : task.forma === "dungeon" ? "Nova thread com:" : "Herói:"))
+      .child(this.chip(`dc-${task.file}`, "Claude", false, t, (cx) => go("claude", cx)))
+      .child(this.chip(`dx-${task.file}`, "Codex", false, t, (cx) => go("codex", cx)))
+      .when(mode === "reabrir", (el) => el.child(this.chip(`dn-${task.file}`, "Só reabrir", false, t, (cx) => { this.delegating = null; this.moveBoard(task.file, "em-andamento", cx); })))];
   }
 
   render(cx) {

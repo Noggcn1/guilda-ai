@@ -22,18 +22,18 @@ const GOLD = "#f2c14e";
 const PAPER = "#f3e8c8", PAPER_DONE = "#d2c5a2", INK = "#24170a", INK_DIM = "#66512f", EDGE = "#8b6b3d", GOLD_INK = "#7d5000", STAR = "#b07a00";
 // Forma da missão: cada uma com a sua cor (c = no pergaminho, bright = no fundo escuro).
 const FORMS = [
-  { id: "missao", label: "Missão", icon: "⚔", c: "#1f5f9e", bright: "#5aa9ff" },
+  { id: "missao", label: "Solo", icon: "⚔", c: "#1f5f9e", bright: "#5aa9ff" },
   { id: "dungeon", label: "Dungeon", icon: "🏰", c: "#7a2fa6", bright: "#c58bff" },
   { id: "suporte", label: "Suporte", icon: "🤝", c: "#1f7a48", bright: "#4fd18b" },
 ];
 const FORM = Object.fromEntries(FORMS.map((f) => [f.id, f]));
 // Os ids ficam iguais aos da frontmatter (tipo:); só os nomes mudam.
 const KINDS = [
-  { id: "task", label: "Missão", short: "Missão" },
-  { id: "correcao", label: "Reparo", short: "Reparo" },
-  { id: "melhoria", label: "Aprimoramento", short: "Aprimor." },
-  { id: "estudo", label: "Exploração", short: "Explor." },
-  { id: "analise", label: "Reconhecimento", short: "Reconh." },
+  { id: "task", label: "Missão", icon: "📜", short: "Missão" },
+  { id: "correcao", label: "Reparo", icon: "🔧", short: "Reparo" },
+  { id: "melhoria", label: "Aprimoramento", icon: "✨", short: "Aprimor." },
+  { id: "estudo", label: "Exploração", icon: "🧭", short: "Explor." },
+  { id: "analise", label: "Reconhecimento", icon: "🔍", short: "Reconh." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 
@@ -162,26 +162,26 @@ export default class Salao extends View {
   boardRows(t) {
     const b = this.board;
     if (this.boardError) return [div().px(14).py(4).text_size(14).text_color(t.ansi1).child(this.boardError)];
-    const input = v_flex().id("board-new").flex_none().px(10).py(4).gap(6)
+    // Cada grupo tem um rótulo em cima; os botões são maiores e a opção escolhida fica preenchida.
+    const btn = (id, text, on, color, onClick) => div().id(id).flex_none().px(10).h(30).flex().items_center().rounded(4).border(1).text_size(14)
+      .border_color(on ? color : t.border).text_color(on ? "#10101a" : t.foreground).bg(on ? color : `${t.background}99`)
+      .cursor_pointer().hover((s) => s.border_color(color))
+      .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); }).child(text);
+    const group = (label, kids) => v_flex().gap(3)
+      .child(div().text_size(12).text_color(t.dim).child(label.toUpperCase()))
+      .child(h_flex().gap(6).items_center().flex_wrap().children(kids));
+    const input = v_flex().id("board-new").flex_none().px(10).py(4).gap(8)
       .child(Input.new(this.boardInput).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
-      .child(h_flex().gap(6).items_center().flex_wrap()
-        .children(KINDS.map((k) => this.chip(`bt-${k.id}`, k.label, this.boardType === k.id, t, (cx) => { this.boardType = k.id; cx.notify(); }))))
-      .child(h_flex().gap(6).items_center().flex_wrap()
-        .child(div().text_size(14).text_color(t.dim).child("Forma:"))
-        .children(FORMS.map((f) => div().id(`bf-${f.id}`).flex_none().px(8).h(26).flex().items_center().border(1).text_size(14).cursor_pointer()
-          .border_color(f.bright).text_color(this.boardForm === f.id ? "#10101a" : f.bright).bg(this.boardForm === f.id ? f.bright : `${t.background}99`)
-          .on_click((_e, cx) => { this.boardForm = f.id; cx.notify(); }).child(`${f.icon} ${f.label}`))))
+      .child(group("Tipo", KINDS.map((k) => btn(`bt-${k.id}`, `${k.icon} ${k.label}`, this.boardType === k.id, t.accent, (cx) => { this.boardType = k.id; cx.notify(); }))))
+      .child(group("Forma", FORMS.map((f) => btn(`bf-${f.id}`, `${f.icon} ${f.label}`, this.boardForm === f.id, f.bright, (cx) => { this.boardForm = f.id; cx.notify(); }))))
       .when(this.boardForm === "suporte", (el) => el.child(Input.new(this.paraInput).h(32).px(8).border(1).border_color(FORM.suporte.bright).bg(`${t.background}cc`).text_size(14).text_color(t.foreground)))
-      .when((b?.projetos ?? []).length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap()
-        .child(div().text_size(14).text_color(t.dim).child("Projeto:"))
-        .children(["", ...b.projetos].map((p) => this.chip(`bp-${p || "guilda"}`, p || "Guilda", this.boardProject === p, t, (cx) => { this.boardProject = p; cx.notify(); })))))
-      .child(h_flex().gap(6).items_center()
-        .child(div().text_size(14).text_color(t.dim).child("Dificuldade:"))
-        .children([1, 2, 3, 4, 5].map((n) => div().id(`lv-${n}`).flex_none().text_size(20).cursor_pointer()
-          .text_color(n <= this.boardLevel ? GOLD : t.dim).tooltip(`Nível ${n}`)
-          .on_click((_e, cx) => { this.boardLevel = n; cx.notify(); }).child(n <= this.boardLevel ? "★" : "☆"))))
+      .when((b?.projetos ?? []).length > 0, (el) => el.child(group("Projeto", ["", ...b.projetos].map((p) =>
+        btn(`bp-${p || "guilda"}`, p || "Guilda", this.boardProject === p, t.accent, (cx) => { this.boardProject = p; cx.notify(); })))))
+      .child(group("Dificuldade", [1, 2, 3, 4, 5].map((n) => div().id(`lv-${n}`).flex_none().text_size(24).cursor_pointer()
+        .text_color(n <= this.boardLevel ? GOLD : t.dim).tooltip(`Nível ${n}`)
+        .on_click((_e, cx) => { this.boardLevel = n; cx.notify(); }).child(n <= this.boardLevel ? "★" : "☆"))))
       .child(h_flex().items_center().child(div().flex_1())
-        .child(this.chip("board-add", "⚒ Forjar", false, t, (cx) => this.addBoard(cx))));
+        .child(btn("board-add", "⚒ Forjar", true, GOLD, (cx) => this.addBoard(cx))));
     const columns = COLUMNS.flatMap((col) => {
       const all = b?.[col.id] ?? [];
       const shown = col.id === "concluidas" && !this.allDone ? all.slice(0, DONE_SHOWN) : all;

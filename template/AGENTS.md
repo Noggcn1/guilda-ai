@@ -60,7 +60,7 @@ Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 (só em dungeon) uma linha por thread: "- AAAA-MM-DD (agente): foco da thread".
 ```
 
-**Forma** (cada uma com a sua cor no painel): **missão** (azul) é a tarefa comum; **dungeon**
+**Forma** (cada uma com a sua cor no painel): **solo** (azul) é a missão comum, de uma pessoa ou IA só; **dungeon**
 (roxo) reúne várias threads em paralelo ou em sequência: cada thread nova registra uma linha em
 `## Threads` com o foco, e o Andamento continua sendo o diário da dungeon inteira; **suporte**
 (verde) é apoio a outra pessoa (`para:`): explique o que fizer de modo que ela consiga seguir

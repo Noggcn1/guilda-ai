@@ -3,7 +3,7 @@
 // e, só com a sua aprovação, a geração dos arquivos. As regras do ritual estão em laboratorio/roteiro-ritual.md.
 
 import { View, div, image } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { v_flex, h_flex } from "gpui-base";
 import { salao } from "./salao.js";
 import { appHome, exec, run, theme, checking, notify } from "herdr";
 
@@ -11,7 +11,7 @@ const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const LAB = `${HOME}/mods/lab-menu/lab.mjs`;
 const BG = "mods/lab-menu/bg.svg";
-const GUILDA = "__GUILDA_DIR__"; // sede da guilda (a IA abre aqui)
+const GUILDA = "D:\\Guilda AI"; // sede da guilda (a IA abre aqui)
 
 const TIPOS = {
   skill: {
@@ -39,8 +39,6 @@ export default class Laboratorio extends View {
     this.tipo = "skill";
     this.helpOpen = true;
     this.resuming = null; // arquivo do rascunho com o menu "retomar com" aberto
-    this.nome = InputState.new({ placeholder: "Nome (ex.: resumo-de-reuniao)" });
-    this.ideia = InputState.new({ placeholder: "O que deve fazer? (uma frase basta; a IA pergunta o resto)" });
     if (checking()) return;
     this.refresh(cx);
     cx.timer.every(15000, (cx) => this.refresh(cx));
@@ -69,21 +67,22 @@ export default class Laboratorio extends View {
 
   prompt(d, resume) {
     const t = TIPOS[d.tipo];
-    return `Você é o Alquimista da guilda. ${resume ? "Vamos retomar" : "Vamos começar"} o ritual para criar ${d.tipo === "plugin" ? "um plugin" : "uma skill"} chamado "${d.nome}". Tudo que a guilda cria vale para qualquer IA (Claude, Codex ou outra): escreva de forma universal, sem recursos de uma IA só. Leia o AGENTS.md, laboratorio/roteiro-ritual.md, laboratorio/guia-${d.tipo}.md e o rascunho laboratorio/rascunhos/${d.file}. Siga o roteiro: uma pergunta por vez, proponha melhorias a cada versão e só gere os arquivos finais quando eu aprovar. O resultado vai em ${t.out.replace("<nome>", d.nome)}.`;
+    const novo = !resume && /^(nova-skill|novo-plugin)(-d+)?$/.test(d.nome);
+    const inicio = novo
+      ? `Vamos começar o ritual para criar ${d.tipo === "plugin" ? "um plugin" : "uma skill"}. Antes de tudo, pergunte o nome e o que deve fazer (uma pergunta por vez) e grave no rascunho: troque o "nome:" do cabeçalho e preencha "Ideia".`
+      : `${resume ? "Vamos retomar" : "Vamos começar"} o ritual para criar ${d.tipo === "plugin" ? "um plugin" : "uma skill"} chamado "${d.nome}".`;
+    return `Você é o Alquimista da guilda. ${inicio} Tudo que a guilda cria vale para qualquer IA (Claude, Codex ou outra): escreva de forma universal, sem recursos de uma IA só. Leia o AGENTS.md, laboratorio/roteiro-ritual.md, laboratorio/guia-${d.tipo}.md e o rascunho laboratorio/rascunhos/${d.file}. Siga o roteiro: uma pergunta por vez, proponha melhorias a cada versão e, em toda versão (e ao retomar), faça a revisão de brechas e melhorias do roteiro antes de seguir. Só gere os arquivos finais quando eu aprovar. O resultado vai em ${novo ? t.out : t.out.replace("<nome>", d.nome)}.`;
   }
 
   open(d, agent, resume) {
     run("tab.new", { folder: GUILDA, argv: [agent, this.prompt(d, resume)], name: `Lab: ${d.nome}`.slice(0, 24) });
   }
 
+  // A IA pergunta nome e objetivo no próprio ritual: aqui só escolhe o tipo e quem conduz.
   begin(agent, cx) {
-    const nome = this.nome.value().trim(), ideia = this.ideia.value().trim();
-    if (!nome) { notify({ title: "Falta o nome", body: "Dê um nome curto para a criação.", level: "error" }); return; }
     cx.spawn(async (cx) => {
       try {
-        const r = await this.lab_(["add", nome, this.tipo, "ambas", ideia]);
-        this.nome.set_value("");
-        this.ideia.set_value("");
+        const r = await this.lab_(["add", "", this.tipo, "ambas", ""]);
         this.open({ file: r.file, nome: r.nome, tipo: this.tipo }, agent, false);
         await this.refresh(cx);
       } catch (e) { notify({ title: "Não consegui criar o rascunho", body: String(e.message ?? e), level: "error" }); }
@@ -157,8 +156,7 @@ export default class Laboratorio extends View {
       .child(this.group("O que vamos criar?", Object.entries(TIPOS).map(([id, k]) =>
         this.btn(`tp-${id}`, `${k.icon} ${k.label}`, this.tipo === id, k.color, (cx) => { this.tipo = id; cx.notify(); })), t))
       .child(this.helpCard(t))
-      .child(Input.new(this.nome).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
-      .child(Input.new(this.ideia).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
+      .child(div().text_size(12).text_color(t.dim).child("A IA pergunta o nome e o que deve fazer, e revisa brechas e melhorias a cada versão."))
       .child(this.group("Iniciar o ritual com", [
         this.btn("go-claude", "⚗ Claude", true, "#f2c14e", (cx) => this.begin("claude", cx)),
         this.btn("go-codex", "⚗ Codex", true, "#c58bff", (cx) => this.begin("codex", cx))], t));

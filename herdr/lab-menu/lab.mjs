@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Laboratório do Alquimista: rascunhos de skills e plugins em <GUILDA_DIR>/laboratorio/rascunhos/.
 //   node lab.mjs list
-//   node lab.mjs add <nome> <skill|plugin> <claude|codex|ambas> <ideia>
+//   node lab.mjs add <nome|""> <skill|plugin> <claude|codex|ambas> <ideia|"">
 //   node lab.mjs set <arquivo> status <ritual|gerada>
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
+const ROOT = process.env.GUILDA_DIR || "D:\\Guilda AI";
 const LAB = join(ROOT, "laboratorio");
 const DIR = join(LAB, "rascunhos");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -47,9 +47,9 @@ function slug(t) {
 }
 
 function add(nome, tipo, ias, ideia) {
-  const n = slug(nome ?? "");
-  if (!n) throw new Error("nome vazio (use letras e números)");
   if (!["skill", "plugin"].includes(tipo)) throw new Error("tipo inválido");
+  // Sem nome: a IA pergunta no início do ritual e troca o "nome:" do rascunho.
+  const n = slug(nome ?? "") || (tipo === "plugin" ? "novo-plugin" : "nova-skill");
   const alvo = ["claude", "codex", "ambas"].includes(ias) ? ias : "ambas";
   const idea = String(ideia ?? "").replace(/\r?\n+/g, " ").trim();
   mkdirSync(DIR, { recursive: true });

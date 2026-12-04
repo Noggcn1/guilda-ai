@@ -8,6 +8,7 @@ parte do `main.js` e do `lib.js` originais desse repositório.
 - Status em estilo jogo (Na Taverna, Em missão, Descansando…), troca de personagem e bordas por estado.
 - **Modelo e nível no cartão**, com letra maior: no Claude troca na mesma conversa (`/model`, `/effort`);
   no Codex, "Aplicar" reabre a aba com `codex resume --last` no modelo e nível escolhidos.
+- **Guia de modelos** acima dos personagens (recolhível): qual modelo e nível usar por dificuldade, do mais leve ao mais forte.
 - **Abas de missão** (abertas pelo ⚔ Herói do Salão da Guilda): o seletor fica travado (🔒), porque o
   nível segue a dificuldade da missão. Em abas normais a troca é livre.
 

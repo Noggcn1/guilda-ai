@@ -48,10 +48,16 @@ function list() {
       const at = text.search(/^## Threads/m);
       const tail = at >= 0 ? text.slice(at).split(/\r?\n/).slice(1) : [];
       const end = tail.findIndex((l) => /^## /.test(l));
-      const threads = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).length;
+      // Linha: "- [estado] AAAA-MM-DD (agente): foco" (estado = fazendo | aguardando | concluida; sem estado = aguardando).
+      const lista = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).map((l, i) => {
+        const m = l.match(/^\s*-\s+(?:\[(\w+)\]\s*)?(\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?\s*:?\s*(.*)$/);
+        const estado = ["fazendo", "aguardando", "concluida"].includes(m?.[1]) ? m[1] : "aguardando";
+        return { n: i + 1, estado, data: m?.[2] ?? "", agente: (m?.[3] ?? "").trim(), foco: (m?.[4] ?? l).trim() };
+      });
+      const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);
       return {
-        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", threads,
+        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", threads, lista,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
         agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task",

@@ -60,7 +60,8 @@ Por onde o próximo agente continua (atualizado a cada passo e sempre ao pausar)
 Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 
 ## Threads
-(só em dungeon) uma linha por thread: "- AAAA-MM-DD (agente): foco da thread".
+(só em dungeon) uma linha por thread: "- [estado] AAAA-MM-DD (agente): foco da thread",
+estado = fazendo | aguardando | concluida.
 ```
 
 **Forma** (cada uma com a sua cor no painel): **solo** (azul) é a missão comum, de uma pessoa ou IA só; **dungeon**
@@ -93,7 +94,11 @@ Regras do quadro:
 2. Registre o andamento na seção **Andamento**, uma linha por passo relevante, com data e agente.
 3. Só mova para `concluidas/` com a seção **Resultado** preenchida (o que foi entregue e como verificar).
 4. Não apague tarefas. Uma tarefa abandonada volta para `pendentes/` com o motivo no Andamento.
-5. Em uma dungeon, cada nova thread acrescenta uma linha em `## Threads` (`- AAAA-MM-DD (agente): foco`) e trabalha só nesse foco.
+5. Em uma dungeon, cada nova thread acrescenta uma linha em `## Threads` (`- [fazendo] AAAA-MM-DD (agente): foco`) e trabalha só nesse foco.
+   A thread mantém o próprio estado na linha: `[fazendo]` enquanto trabalha, `[aguardando]` quando depende da
+   pessoa e `[concluida]` ao terminar. No painel aparecem como ⚔ Em combate, ⏳ Aguardando ordens e 🏆 Conquistada.
+   A **central** da dungeon (terminal de cima, aberto pelo ⚔ Central) coordena: mantém Andamento, Próximo passo e o
+   estado das threads, sem fazer o trabalho delas. Cada thread roda no terminal de baixo, aberto ao clicar nela.
 6. Quando a pessoa disser que a tarefa está concluída ("concluído", "pode finalizar"), a IA move-a sozinha para `concluidas/` (Vitórias), registra a linha no Andamento e confere o Resultado, sem pedir nova confirmação.
 7. Só se registra aqui o que alguém pediu para registrar (task, estudo de viabilidade ou
    análise para futura demanda). Conversa solta não vira tarefa.

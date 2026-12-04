@@ -4,7 +4,14 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { salao } from "./salao.js";
-import { agents, appHome, exec, hc, readTextFile, run, theme, checking, notify, writeTextFile } from "herdr";
+import { agents, appHome, exec, hc, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile } from "herdr";
+
+// Estado das threads de uma dungeon, em linguagem de jogo (fundo escuro).
+const ESTADOS = {
+  fazendo: { label: "⚔ Em combate", c: "#ff7a59", tip: "A IA desta thread está trabalhando" },
+  aguardando: { label: "⏳ Aguardando ordens", c: "#f2c14e", tip: "Parada, esperando você (ou ainda não retomada)" },
+  concluida: { label: "🏆 Conquistada", c: "#4fd18b", tip: "Thread concluída" },
+};
 
 // Nome da aba que a guilda abre para uma missão (serve para achar a IA que já está nela).
 // Abas abertas para missões (nome da aba → missão, IA e dificuldade de quando abriu). O cartão do
@@ -76,6 +83,9 @@ export default class Salao extends View {
     this.renameInput = InputState.new({ placeholder: "Novo nome… (Enter salva)" });
     this.renameInput.on("submit", (_e, cx) => this.saveRename(cx));
     this.delegating = null;     // arquivo com o menu de herói aberto
+    this.reg = {};              // abas de missão abertas (missoes-abertas.json), para a árvore de threads
+    // Missões expandidas: a lista mostra só o nome; ao clicar abre detalhes, central e threads.
+    try { this.expanded = new Set(JSON.parse(localStorage.getItem("expandidas") || "[]")); } catch { this.expanded = new Set(); }
     this.allDone = false;
     this.boardInput = InputState.new({ placeholder: "Nova missão… (Enter forja)" });
     this.boardInput.on("submit", (_e, cx) => this.addBoard(cx));
@@ -99,6 +109,78 @@ export default class Salao extends View {
     try { this.board = await this.board_(["list"]); this.boardError = null; }
     catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
     await this.subirNivel().catch(() => {});
+    this.reg = (await this.lerMissoes()).m;
+  }
+
+  // ---- Dungeon: central em cima, thread aberta embaixo, na mesma aba ----
+
+  missionTab(task) {
+    const a = agents().find((x) => x.tab_name === tabName(task));
+    return a ? a.tab : null;
+  }
+
+  threadIds(task) {
+    return new Set(Object.values(this.reg?.[tabName(task)]?.threads ?? {}));
+  }
+
+  // Estado mostrado: o do arquivo, corrigido pelo terminal vivo (trabalhando = em combate).
+  threadEstado(task, th) {
+    if (th.estado === "concluida") return "concluida";
+    const id = this.reg?.[tabName(task)]?.threads?.[th.n];
+    const vivo = id ? terminals().find((x) => x.address === id) : null;
+    if (vivo) return vivo.status === "working" ? "fazendo" : "aguardando";
+    return th.estado;
+  }
+
+  // Vai até a central (aba da missão), sem abrir nada novo.
+  focusCentral(task) {
+    const tab = this.missionTab(task);
+    if (!tab) return false;
+    const ids = this.threadIds(task);
+    const central = panes().find((p) => p.tab === tab && p.terminal && !ids.has(p.terminal));
+    run("tab.select", { id: tab });
+    if (central) run("pane.focus", { pane: central.pane });
+    return true;
+  }
+
+  // Abre (ou mostra) a thread no terminal de baixo da central. Só uma thread fica à vista: as outras
+  // saem do painel e continuam rodando, e voltam quando clicadas.
+  openThread(task, th, agent, novo, cx) {
+    const nome = tabName(task);
+    const tab = this.missionTab(task);
+    if (!tab) {
+      notify({ title: "Abra a central primeiro", body: `Use 🏰 Central na missão "${task.titulo}": as threads abrem embaixo dela.`, level: "info" });
+      return;
+    }
+    const ids = this.threadIds(task);
+    const alvo = novo ? null : this.reg?.[nome]?.threads?.[th.n] ?? null;
+    for (const p of panes()) if (p.tab === tab && p.terminal && ids.has(p.terminal) && p.terminal !== alvo) run("terminal.park", { terminal: p.terminal });
+    this.focusCentral(task);
+    if (alvo && terminals().some((x) => x.address === alvo)) {
+      const p = panes().find((x) => x.terminal === alvo);
+      if (p) run("pane.focus", { pane: p.pane }); else run("terminal.keep", { terminal: alvo, place: "down" });
+      return;
+    }
+    const ag = agent || (/codex/i.test(th.agente) ? "codex" : "claude");
+    const arq = `tarefas/${task.status}/${task.file}`;
+    const hoje = new Date().toISOString().slice(0, 10);
+    const prompt = novo
+      ? `Você é a thread ${th.n} da dungeon ${arq}. Leia o AGENTS.md desta pasta e o arquivo da missão. Pergunte o foco desta thread se não estiver claro, acrescente em "## Threads" a linha "- [fazendo] ${hoje} (${ag}): <foco>" e trabalhe só nesse foco. Mantenha o estado da sua linha: [aguardando] quando depender de mim e [concluida] ao terminar, com uma linha no Andamento.`
+      : `Você é a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão, retome só esse foco e mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar.`;
+    const antes = new Set(panes().map((p) => p.terminal));
+    run("terminal.open", { argv: heroArgv(ag, task, prompt), folder: GUILDA, place: "down", name: `Thread ${th.n}` });
+    // Guarda qual terminal é esta thread (para mostrar o estado e voltar a ela depois).
+    const guardar = (tries, cx) => {
+      const p = panes().find((x) => x.tab === tab && x.terminal && !antes.has(x.terminal));
+      if (p) {
+        cx.spawn(async (cx) => {
+          await this.gravarMissoes((m) => { if (m[nome]) (m[nome].threads ??= {})[th.n] = p.terminal; }).catch(() => {});
+          this.reg = (await this.lerMissoes()).m;
+          cx.notify();
+        });
+      } else if (tries > 0) cx.timer.after(300, (cx) => guardar(tries - 1, cx));
+    };
+    cx.timer.after(300, (cx) => guardar(20, cx));
   }
 
   async lerMissoes() {
@@ -198,7 +280,7 @@ export default class Salao extends View {
   // Abre uma aba na sede da guilda com a IA já recebendo a missão (ela segue o AGENTS.md).
   delegate(task, agent) {
     this.delegating = null;
-    const thread = task.forma === "dungeon" ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.`
+    const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads: cada uma roda num terminal abaixo deste, aberto pelo painel.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
     this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt));
@@ -309,23 +391,103 @@ export default class Salao extends View {
     return [input, ...columns];
   }
 
-  // Cada missão é um pergaminho: título, ações, e uma linha com tipo, dificuldade (estrelas),
-  // projeto/dungeon e a IA que pegou (dourado).
+  toggleExpand(file, cx) {
+    this.expanded.has(file) ? this.expanded.delete(file) : this.expanded.add(file);
+    try { localStorage.setItem("expandidas", JSON.stringify([...this.expanded])); } catch {}
+    cx.notify();
+  }
+
+  // Lista enxuta: cada missão é uma linha com o nome. Ao clicar, abre o pergaminho (detalhes e
+  // ações) e, na dungeon, a árvore: a central em cima e as threads como filhas.
   taskRows(task, color, t) {
+    const open = this.expanded.has(task.file);
+    const form = FORM[task.forma] ?? FORM.missao;
+    const done = task.status === "concluidas";
+    const live = this.missionTab(task) !== null;
+    const stars = task.dificuldade ? "★".repeat(task.dificuldade) : "";
+    const head = h_flex().id(`row-${task.file}`).flex_none().mx(10).h(32).px(8).gap(8).items_center().cursor_pointer()
+      .border_l(4).border_color(form.bright).bg(open ? `${t.accent}22` : `${t.background}cc`).hover((el) => el.bg(t.hover))
+      .tooltip(open ? "Recolher" : "Ver detalhes e threads")
+      .on_click((_e, cx) => this.toggleExpand(task.file, cx))
+      .child(div().flex_none().w(12).text_size(12).text_color(t.dim).child(open ? "▾" : "▸"))
+      .child(div().flex_none().text_size(14).child(form.icon))
+      .child(div().flex_1().min_w(0).truncate().text_size(15).text_color(done ? t.dim : t.foreground).child(task.titulo))
+      .when(live, (el) => el.child(div().id(`live-${task.file}`).flex_none().text_size(12).text_color("#ff7a59").tooltip("Há uma IA com esta missão aberta").child("●")))
+      .when(task.forma === "dungeon", (el) => el.child(div().flex_none().px(5).rounded(3).bg(`${form.bright}33`).text_size(12).text_color(form.bright).child(`🧵 ${task.threads}`)))
+      .when(Boolean(stars), (el) => el.child(div().flex_none().text_size(12).text_color(GOLD).child(stars)));
+    const rows = [div().flex_none().pb(3).child(head)];
+    if (!open) return rows;
+    rows.push(...this.scroll(task, color, t));
+    if (task.forma === "dungeon") rows.push(this.tree(task, t, live));
+    return rows;
+  }
+
+  // Árvore da dungeon: 🏰 Central (o terminal de cima) e as threads, cada uma com o seu estado.
+  tree(task, t, live) {
+    const lista = task.lista ?? [];
+    const ativa = task.status !== "concluidas";
+    const node = (id, branch, kids, tip, onClick) => h_flex().id(id).flex_none().h(28).pl(4).pr(8).gap(6).items_center().rounded(3)
+      .cursor_pointer().hover((el) => el.bg(t.hover)).tooltip(tip)
+      .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
+      .child(div().flex_none().w(22).text_size(13).text_color(t.dim).child(branch))
+      .children(kids);
+    const central = node(`central-${task.file}`, "", [
+      div().flex_none().text_size(15).child("🏰"),
+      div().flex_1().text_size(14).text_color(t.foreground).child("Central"),
+      div().flex_none().px(6).rounded(3).text_size(12).text_color(live ? "#10101a" : t.dim).bg(live ? "#ff7a59" : `${t.background}99`)
+        .child(live ? "⚔ no comando" : "fechada"),
+    ], live ? "Ir até a central (terminal de cima)" : "Abrir a central: escolha a IA (é ela que coordena as threads)",
+    (cx) => {
+      if (this.focusCentral(task)) return;
+      const d = this.delegating;
+      this.delegating = d && d.file === task.file && d.mode === "campanha" ? null : { file: task.file, mode: "campanha" };
+      cx.notify();
+    });
+    const threads = lista.map((th, i) => {
+      const est = ESTADOS[this.threadEstado(task, th)] ?? ESTADOS.aguardando;
+      const last = i === lista.length - 1 && !ativa;
+      return node(`th-${task.file}-${th.n}`, last ? "└─" : "├─", [
+        div().flex_none().text_size(13).text_color(t.foreground).child(`Thread ${th.n}`),
+        div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(th.foco || "—"),
+        div().flex_none().text_size(11).text_color(t.dim).child(th.agente),
+        div().id(`est-${task.file}-${th.n}`).flex_none().px(6).rounded(3).border(1).border_color(est.c).text_size(12).text_color(est.c).tooltip(est.tip).child(est.label),
+      ], live ? "Abrir esta thread embaixo da central" : "Abra a central primeiro: a thread abre embaixo dela",
+      (cx) => this.openThread(task, th, null, false, cx));
+    });
+    const nova = ativa ? [node(`th-new-${task.file}`, "└─", [
+      div().flex_none().text_size(13).text_color(live ? t.accent : t.dim).child("＋ Nova thread"),
+    ], live ? "Abrir uma thread nova embaixo da central (escolha a IA)" : "Abra a central primeiro",
+    (cx) => {
+      if (!live) { this.openThread(task, { n: 0 }, null, true, cx); return; }
+      const d = this.delegating;
+      this.delegating = d && d.file === task.file && d.mode === "thread" ? null : { file: task.file, mode: "thread" };
+      cx.notify();
+    })] : [];
+    return v_flex().id(`tree-${task.file}`).flex_none().mx(10).mb(6).ml(22).px(6).py(4).border_l(2).border_color(`${FORM.dungeon.bright}88`)
+      .bg(`${t.background}dd`)
+      .child(central)
+      .child(v_flex().pl(14).children([...threads, ...nova]));
+  }
+
+  // O pergaminho da missão (detalhes e ações), visível quando a linha está aberta.
+  scroll(task, color, t) {
     const kind = KIND[task.tipo];
     const done = task.status === "concluidas";
     const paper = done ? PAPER_DONE : PAPER;
+    const dungeon = task.forma === "dungeon";
     // Botões do rodapé: com rótulo, para ficar claro o que cada um faz.
     const act = (id, text, tip, fn) => div().id(`${id}-${task.file}`).flex_none().px(7).h(24).flex().items_center().rounded(4).border(1).border_color(EDGE)
       .bg(`${EDGE}1f`).text_size(13).text_color(INK).tooltip(tip).cursor_pointer().hover((el) => el.bg(`${EDGE}55`))
       .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); }).child(text);
     const menu = (mode) => (cx) => { const d = this.delegating; this.delegating = d && d.file === task.file && d.mode === mode ? null : { file: task.file, mode }; cx.notify(); };
+    // Na dungeon, a central e as threads ficam na árvore abaixo do pergaminho.
+    const heroi = dungeon ? [] : [act("delegate", "⚔ Herói", "Enviar um herói (IA)", menu("campanha"))];
     const actions = task.status === "pendentes"
       ? [act("map", "🗺 Mapear", "Mapear com uma IA (reunir contexto antes da campanha)", menu("mapa")),
-         act("delegate", task.forma === "dungeon" ? "⚔ Nova thread" : "⚔ Herói", task.forma === "dungeon" ? "Enviar um herói (abre uma nova thread)" : "Enviar um herói (IA)", menu("campanha")),
+         ...heroi,
          act("start", "▶ Partir", "Partir em campanha", (cx) => this.moveBoard(task.file, "em-andamento", cx))]
       : task.status === "em-andamento"
-        ? [act("delegate", task.forma === "dungeon" ? "⚔ Nova thread" : "⚔ Herói", task.forma === "dungeon" ? "Enviar um herói (abre uma nova thread)" : "Enviar um herói (IA)", menu("campanha")),
+        ? [...heroi,
            act("back", "↩ Voltar", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓ Cumprir", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
         : [];
@@ -339,9 +501,9 @@ export default class Salao extends View {
           .child(div().flex_1().child(Input.new(this.renameInput).h(32).px(8).border(1).border_color(EDGE).bg("#fffaf0").text_size(16).text_color(INK)))
           .child(act("rs", "Salvar", "Salvar o novo nome (Enter)", (cx) => this.saveRename(cx)))
       : h_flex().gap(6).items_start()
-          .child(div().id(`name-${task.file}`).flex_1().min_w(0).text_size(15).text_color(done ? INK_DIM : INK).cursor_pointer()
+          .child(div().id(`name-${task.file}`).flex_1().min_w(0).text_size(13).text_color(INK_DIM).cursor_pointer()
             .tooltip("Clique para renomear").hover((el) => el.text_color("#000000"))
-            .on_click((_e, cx) => { cx.stop_propagation(); this.startRename(task, cx); }).child(task.titulo))
+            .on_click((_e, cx) => { cx.stop_propagation(); this.startRename(task, cx); }).child("✎ renomear"))
           .when(done, (el) => el.child(reopen));
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
@@ -350,28 +512,30 @@ export default class Salao extends View {
         .tooltip(`Dificuldade ${task.dificuldade || "—"} de 5: definida pela IA; sobe só quando você pedir algo mais aprofundado`)
         .child(n <= task.dificuldade ? "★" : "☆")));
     const form = FORM[task.forma] ?? FORM.missao;
-    const detail = task.forma === "dungeon" ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
+    const detail = dungeon ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))
       .child(stars)
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)));
-    // Sem nome de IA nem data no cartão: qualquer IA pode atuar depois; a ordem da lista
-    // já vem pela última atualização (board.mjs).
     const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()
       .tooltip("Abrir o pergaminho da missão").on_click(() => this.openPath(task.path))
       .child(div().w(6).flex_none().bg(form.c))
       .child(v_flex().flex_1().min_w(0).px(8).py(5).gap(3)
-        .child(title)
         .child(info)
+        .child(title)
         .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(4).border_t(1).border_color(`${EDGE}66`).children(actions))));
-    const rows = [div().flex_none().px(10).pb(5).child(card)];
+    const rows = [div().flex_none().ml(22).mr(10).pb(5).child(card)];
     if (this.delegating?.file !== task.file) return rows;
     const mode = this.delegating.mode;
-    const go = mode === "mapa" ? (a) => this.map(task, a) : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx) : (a) => this.delegate(task, a);
-    return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(20).pr(8).pb(6).gap(6).items_center().flex_wrap()
-      .child(div().text_size(14).text_color(t.dim).child(mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : task.forma === "dungeon" ? "Nova thread com:" : "Herói:"))
+    const go = mode === "mapa" ? (a) => this.map(task, a)
+      : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx)
+      : mode === "thread" ? (a, cx) => { this.delegating = null; this.openThread(task, { n: (task.threads || 0) + 1, foco: "" }, a, true, cx); cx.notify(); }
+      : (a) => this.delegate(task, a);
+    const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : mode === "thread" ? "Nova thread com:" : dungeon ? "Central com:" : "Herói:";
+    return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(26).pr(8).pb(6).gap(6).items_center().flex_wrap()
+      .child(div().text_size(14).text_color(t.dim).child(label))
       .child(this.chip(`dc-${task.file}`, "Claude", false, t, (cx) => go("claude", cx)))
       .child(this.chip(`dx-${task.file}`, "Codex", false, t, (cx) => go("codex", cx)))
       .when(mode === "reabrir", (el) => el.child(this.chip(`dn-${task.file}`, "Só reabrir", false, t, (cx) => { this.delegating = null; this.moveBoard(task.file, "em-andamento", cx); })))];

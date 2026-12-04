@@ -4,6 +4,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { salao } from "./salao.js";
 import { appHome, exec, run, theme, checking, notify } from "herdr";
 
 const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
@@ -166,7 +167,7 @@ export default class Laboratorio extends View {
          div().flex_none().px(10).pt(10).pb(4).text_size(13).text_color(t.dim).child(`RASCUNHOS (${list.length})`),
          ...(list.length ? list.flatMap((d) => this.draftRow(d, t)) : [div().px(14).py(4).text_size(14).text_color(t.dim).child("Nenhuma criação ainda.")])];
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
-      .child(image(BG).absolute().inset_0().size_full().opacity(0.55))
+      .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("⚗ Laboratório do Alquimista"))
         .child(div().id("lab-folder").flex_none().px(5).rounded(3).text_size(16).text_color(t.dim).tooltip("Abrir a pasta do laboratório")

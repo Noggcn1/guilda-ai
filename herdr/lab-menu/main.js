@@ -11,7 +11,7 @@ const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const LAB = `${HOME}/mods/lab-menu/lab.mjs`;
 const BG = "mods/lab-menu/bg.svg";
-const GUILDA = "D:\\Guilda AI"; // sede da guilda (a IA abre aqui)
+const GUILDA = "__GUILDA_DIR__"; // sede da guilda (a IA abre aqui)
 
 const TIPOS = {
   skill: {

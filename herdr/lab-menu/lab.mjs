@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const ROOT = process.env.GUILDA_DIR || "D:\\Guilda AI";
+const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const LAB = join(ROOT, "laboratorio");
 const DIR = join(LAB, "rascunhos");
 const today = () => new Date().toISOString().slice(0, 10);

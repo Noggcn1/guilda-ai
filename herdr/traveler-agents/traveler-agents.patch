@@ -125,7 +125,7 @@
  }
  
  export default class Traveler extends View {
-@@ -86,18 +123,67 @@
+@@ -86,18 +123,70 @@
      this.started = Date.now();
      this.nextFrame = null;
      this.seen = new Set();
@@ -182,7 +182,10 @@
 +  }
 +
 +  // Aba de missão? O modelo e o nível ficam travados (definidos pela dificuldade da missão).
++  // Thread de dungeon: tem o próprio nível (registro "thread:…" com o terminal dela), que vale antes do da aba.
 +  missionOf(a) {
++    const th = Object.values(this.missions ?? {}).find((m) => m?.thread && m.terminal === a?.address);
++    if (th) return th;
 +    return a?.tab_name ? this.missions[a.tab_name] ?? null : null;
 +  }
 +
@@ -193,7 +196,7 @@
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -126,6 +212,23 @@
+@@ -126,6 +215,23 @@
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -217,7 +220,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +283,197 @@
+@@ -180,56 +286,197 @@
      return out;
    }
  

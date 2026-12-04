@@ -4,7 +4,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { salao } from "./salao.js";
-import { agents, appHome, exec, hc, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile } from "herdr";
+import { agents, appHome, exec, hc, openOverlay, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile } from "herdr";
 
 // Estado das threads de uma dungeon, em linguagem de jogo (fundo escuro).
 const ESTADOS = {
@@ -110,83 +110,113 @@ export default class Salao extends View {
     catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
     await this.subirNivel().catch(() => {});
     this.reg = (await this.lerMissoes()).m;
+    this.relatar();
   }
 
-  // ---- Dungeon: central em cima, thread aberta embaixo, na mesma aba ----
+  // ---- Dungeon: a central coordena; cada thread tem a sua IA, nível e terminal ----
+  // Threads ficam no missoes-abertas.json com a chave "thread:<arquivo>#<n>" e o terminal delas; assim o
+  // cartão do herói trava o modelo pelo nível da thread (e não pelo da missão).
 
   missionTab(task) {
     const a = agents().find((x) => x.tab_name === tabName(task));
     return a ? a.tab : null;
   }
 
+  threadKey(task, n) { return `thread:${task.file}#${n}`; }
+
   threadIds(task) {
-    return new Set(Object.values(this.reg?.[tabName(task)]?.threads ?? {}));
+    return new Set(Object.values(this.reg ?? {}).filter((r) => r.file === task.file && r.thread && r.terminal).map((r) => r.terminal));
+  }
+
+  threadTerm(task, n) {
+    const id = this.reg?.[this.threadKey(task, n)]?.terminal;
+    return id && terminals().some((x) => x.address === id) ? id : null;
   }
 
   // Estado mostrado: o do arquivo, corrigido pelo terminal vivo (trabalhando = em combate).
   threadEstado(task, th) {
     if (th.estado === "concluida") return "concluida";
-    const id = this.reg?.[tabName(task)]?.threads?.[th.n];
-    const vivo = id ? terminals().find((x) => x.address === id) : null;
-    if (vivo) return vivo.status === "working" ? "fazendo" : "aguardando";
-    return th.estado;
+    const id = this.threadTerm(task, th.n);
+    if (!id) return th.estado;
+    return terminals().find((x) => x.address === id)?.status === "working" ? "fazendo" : "aguardando";
+  }
+
+  centralPane(task) {
+    const tab = this.missionTab(task);
+    if (!tab) return null;
+    const ids = this.threadIds(task);
+    return panes().find((p) => p.tab === tab && p.terminal && !ids.has(p.terminal)) ?? null;
   }
 
   // Vai até a central (aba da missão), sem abrir nada novo.
   focusCentral(task) {
     const tab = this.missionTab(task);
     if (!tab) return false;
-    const ids = this.threadIds(task);
-    const central = panes().find((p) => p.tab === tab && p.terminal && !ids.has(p.terminal));
+    const central = this.centralPane(task);
     run("tab.select", { id: tab });
     if (central) run("pane.focus", { pane: central.pane });
     return true;
   }
 
-  // Abre (ou mostra) a thread no terminal de baixo da central. Só uma thread fica à vista: as outras
-  // saem do painel e continuam rodando, e voltam quando clicadas.
-  openThread(task, th, agent, novo, cx) {
-    const nome = tabName(task);
+  // Abre (ou mostra) a thread. Com a central aberta: no terminal de baixo dela (só uma thread à vista;
+  // as outras saem do painel e continuam rodando). Sem central: numa aba própria.
+  openThread(task, th, cx) {
     const tab = this.missionTab(task);
-    if (!tab) {
-      // Sem central: pede a IA da central (ela só nasce quando você manda) e guarda a thread
-      // para abrir embaixo assim que a central aparecer.
-      this.pendingThread = { file: task.file, th, agent, novo };
-      this.expanded.add(task.file);
-      this.delegating = { file: task.file, mode: "campanha" };
-      notify({ title: "Escolha a IA da central", body: `A thread abre embaixo da central de "${task.titulo}" assim que ela abrir.`, level: "info" });
-      cx.notify();
-      return;
+    const alvo = this.threadTerm(task, th.n);
+    if (tab) {
+      const ids = this.threadIds(task);
+      for (const p of panes()) if (p.tab === tab && p.terminal && ids.has(p.terminal) && p.terminal !== alvo) run("terminal.park", { terminal: p.terminal });
     }
-    const ids = this.threadIds(task);
-    const alvo = novo ? null : this.reg?.[nome]?.threads?.[th.n] ?? null;
-    for (const p of panes()) if (p.tab === tab && p.terminal && ids.has(p.terminal) && p.terminal !== alvo) run("terminal.park", { terminal: p.terminal });
-    this.focusCentral(task);
-    if (alvo && terminals().some((x) => x.address === alvo)) {
+    if (alvo) {
       const p = panes().find((x) => x.terminal === alvo);
-      if (p) run("pane.focus", { pane: p.pane }); else run("terminal.keep", { terminal: alvo, place: "down" });
+      if (p) { run("tab.select", { id: p.tab }); run("pane.focus", { pane: p.pane }); return; }
+      if (tab) { this.focusCentral(task); run("terminal.keep", { terminal: alvo, place: "down" }); }
+      else run("terminal.keep", { terminal: alvo, place: "tab" });
       return;
     }
-    const ag = agent || (/codex/i.test(th.agente) ? "codex" : "claude");
+    const ag = /codex/i.test(th.agente) ? "codex" : "claude";
+    const d = th.dificuldade || task.dificuldade || 0;
     const arq = `tarefas/${task.status}/${task.file}`;
-    const hoje = new Date().toISOString().slice(0, 10);
-    const prompt = novo
-      ? `Você é a thread ${th.n} da dungeon ${arq}. Leia o AGENTS.md desta pasta e o arquivo da missão. Pergunte o foco desta thread se não estiver claro, acrescente em "## Threads" a linha "- [fazendo] ${hoje} (${ag}): <foco>" e trabalhe só nesse foco. Mantenha o estado da sua linha: [aguardando] quando depender de mim e [concluida] ao terminar, com uma linha no Andamento.`
-      : `Você é a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão, retome só esse foco e mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar.`;
-    const antes = new Set(panes().map((p) => p.terminal));
-    run("terminal.open", { argv: heroArgv(ag, task, prompt), folder: GUILDA, place: "down", name: `Thread ${th.n}` });
-    // Guarda qual terminal é esta thread (para mostrar o estado e voltar a ela depois).
+    const prompt = `Você é a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco. Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
+    const argv = heroArgv(ag, { dificuldade: d }, prompt);
+    const antes = new Set(terminals().map((x) => x.address));
+    if (tab) {
+      this.focusCentral(task);
+      run("terminal.open", { argv, folder: GUILDA, place: "down", name: `Thread ${th.n}` });
+    } else {
+      run("tab.new", { folder: GUILDA, argv, name: [...`🧵${th.n} ${task.titulo}`].slice(0, 24).join("") });
+    }
+    // Guarda qual terminal é esta thread (estado no painel, trava no cartão e volta a ela depois).
+    const key = this.threadKey(task, th.n);
     const guardar = (tries, cx) => {
-      const p = panes().find((x) => x.tab === tab && x.terminal && !antes.has(x.terminal));
-      if (p) {
+      const novo = terminals().find((x) => !antes.has(x.address));
+      if (novo) {
         cx.spawn(async (cx) => {
-          await this.gravarMissoes((m) => { if (m[nome]) (m[nome].threads ??= {})[th.n] = p.terminal; }).catch(() => {});
+          await this.gravarMissoes((m) => { m[key] = { file: task.file, thread: th.n, terminal: novo.address, agente: ag, dificuldade: d, aberta: Date.now() }; }).catch(() => {});
           this.reg = (await this.lerMissoes()).m;
           cx.notify();
         });
       } else if (tries > 0) cx.timer.after(300, (cx) => guardar(tries - 1, cx));
     };
-    cx.timer.after(300, (cx) => guardar(20, cx));
+    cx.timer.after(300, (cx) => guardar(30, cx));
+  }
+
+  // Thread que acabou de ser concluída: avisa a central (se aberta) com o relatório, para ela
+  // atualizar o panorama. Na primeira leitura só memoriza os estados.
+  relatar() {
+    const atual = {};
+    for (const s of ["pendentes", "em-andamento", "concluidas"]) for (const task of this.board?.[s] ?? []) {
+      for (const th of task.lista ?? []) atual[`${task.file}#${th.n}`] = { task, th };
+    }
+    const antes = this.estadosVistos;
+    this.estadosVistos = Object.fromEntries(Object.entries(atual).map(([k, v]) => [k, v.th.estado]));
+    if (!antes) return;
+    for (const [k, { task, th }] of Object.entries(atual)) {
+      if (th.estado !== "concluida" || antes[k] === undefined || antes[k] === "concluida") continue;
+      const central = this.centralPane(task);
+      notify({ title: `🏆 Thread ${th.n} conquistada`, body: `${task.titulo}: ${th.foco}${central ? " · relatório enviado à central" : ""}`, level: "success" });
+      if (central) hc(["send", central.terminal, `Relatório: a thread ${th.n} ("${th.foco}") foi concluída. Leia o relatório dela no Andamento de tarefas/${task.status}/${task.file} e atualize o panorama (Andamento e Próximo passo).`]).catch(() => {});
+    }
   }
 
   async lerMissoes() {
@@ -202,7 +232,11 @@ export default class Salao extends View {
       muda(m);
       // Esquece abas que já fecharam.
       const vivas = new Set(agents().map((a) => a.tab_name));
-      for (const k of Object.keys(m)) if (!vivas.has(k) && Date.now() - (m[k].aberta ?? 0) > 60000) delete m[k];
+      const terms = new Set(terminals().map((x) => x.address));
+      for (const k of Object.keys(m)) {
+        const vivo = m[k].thread ? terms.has(m[k].terminal) : vivas.has(k);
+        if (!vivo && Date.now() - (m[k].aberta ?? 0) > 60000) delete m[k];
+      }
       try { await writeTextFile(MISSOES, JSON.stringify(m, null, 2) + "\n", text); return; } catch {}
     }
   }
@@ -286,18 +320,7 @@ export default class Salao extends View {
   // Abre uma aba na sede da guilda com a IA já recebendo a missão (ela segue o AGENTS.md).
   delegate(task, agent, cx) {
     this.delegating = null;
-    // Thread clicada antes de existir a central: abre embaixo quando a central aparecer.
-    const pend = this.pendingThread?.file === task.file ? this.pendingThread : null;
-    this.pendingThread = null;
-    if (pend && cx) {
-      const esperar = (tries, cx) => {
-        if (this.missionTab(task)) cx.timer.after(800, (cx) => this.openThread(task, pend.th, pend.agent, pend.novo, cx));
-        else if (tries > 0) cx.timer.after(500, (cx) => esperar(tries - 1, cx));
-        else notify({ title: "A central demorou para abrir", body: "Clique na thread de novo quando a central aparecer.", level: "info" });
-      };
-      cx.timer.after(500, (cx) => esperar(40, cx));
-    }
-    const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads: cada uma roda num terminal abaixo deste, aberto pelo painel.`
+    const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads. Threads só nascem quando eu pedir aqui: acrescente em "## Threads" a linha "- [aguardando] AAAA-MM-DD (agente ★N): foco", escolhendo a IA e a dificuldade de CADA thread pelo tamanho do trabalho dela (tabela Dificuldade → modelo do AGENTS.md; thread leve fica leve). Eu abro a thread pelo painel. Quando chegar um relatório de thread concluída, atualize Andamento e Próximo passo.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
     this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt));
@@ -450,7 +473,6 @@ export default class Salao extends View {
   // Árvore da dungeon: 🏰 Central (o terminal de cima) e as threads, cada uma com o seu estado.
   tree(task, t, live) {
     const lista = task.lista ?? [];
-    const ativa = task.status !== "concluidas";
     const node = (id, branch, kids, tip, onClick) => h_flex().id(id).flex_none().h(28).pl(4).pr(8).gap(6).items_center().rounded(3)
       .cursor_pointer().hover((el) => el.bg(t.hover)).tooltip(tip)
       .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
@@ -470,28 +492,23 @@ export default class Salao extends View {
     });
     const threads = lista.map((th, i) => {
       const est = ESTADOS[this.threadEstado(task, th)] ?? ESTADOS.aguardando;
-      const last = i === lista.length - 1 && !ativa;
+      const last = i === lista.length - 1;
       return node(`th-${task.file}-${th.n}`, last ? "└─" : "├─", [
         div().flex_none().text_size(13).text_color(t.foreground).child(`Thread ${th.n}`),
         div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(th.foco || "—"),
         div().flex_none().text_size(11).text_color(t.dim).child(th.agente),
+        div().id(`dif-${task.file}-${th.n}`).flex_none().text_size(11).text_color(GOLD)
+          .tooltip(`Dificuldade da thread: define o modelo e o nível dela${th.dificuldade ? "" : " (sem ★ na linha: vale a da missão)"}`)
+          .child("★".repeat(th.dificuldade || task.dificuldade || 0)),
         div().id(`est-${task.file}-${th.n}`).flex_none().px(6).rounded(3).border(1).border_color(est.c).text_size(12).text_color(est.c).tooltip(est.tip).child(est.label),
-      ], live ? "Abrir esta thread embaixo da central" : "Abra a central primeiro: a thread abre embaixo dela",
-      (cx) => this.openThread(task, th, null, false, cx));
+      ], live ? "Abrir esta thread embaixo da central" : "Abrir esta thread numa aba própria (a central é opcional)",
+      (cx) => this.openThread(task, th, cx));
     });
-    const nova = ativa ? [node(`th-new-${task.file}`, "└─", [
-      div().flex_none().text_size(13).text_color(live ? t.accent : t.dim).child("＋ Nova thread"),
-    ], live ? "Abrir uma thread nova embaixo da central (escolha a IA)" : "Abra a central primeiro",
-    (cx) => {
-      if (!live) { this.openThread(task, { n: 0 }, null, true, cx); return; }
-      const d = this.delegating;
-      this.delegating = d && d.file === task.file && d.mode === "thread" ? null : { file: task.file, mode: "thread" };
-      cx.notify();
-    })] : [];
     return v_flex().id(`tree-${task.file}`).flex_none().mx(10).mb(6).ml(22).px(6).py(4).border_l(2).border_color(`${FORM.dungeon.bright}88`)
       .bg(`${t.background}dd`)
       .child(central)
-      .child(v_flex().pl(14).children([...threads, ...nova]));
+      .child(v_flex().pl(14).children(threads))
+      .when(!lista.length, (el) => el.child(div().pl(18).py(2).text_size(12).text_color(t.dim).child("Peça threads à central: ela define a IA e o nível de cada uma.")));
   }
 
   // O pergaminho da missão (detalhes e ações), visível quando a linha está aberta.
@@ -522,17 +539,16 @@ export default class Salao extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); this.reopen(task, cx); }).child("↺");
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
-    const stars = h_flex().flex_none().items_center().children([1, 2, 3, 4, 5].map((n) =>
-      div().id(`star-${n}-${task.file}`).flex_none().text_size(17).text_color(n <= task.dificuldade ? STAR : INK_DIM)
-        .tooltip(`Dificuldade ${task.dificuldade || "—"} de 5: definida pela IA; sobe só quando você pedir algo mais aprofundado`)
-        .child(n <= task.dificuldade ? "★" : "☆")));
     const form = FORM[task.forma] ?? FORM.missao;
     const detail = dungeon ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))
-      .child(stars)
+      .child(div().id(`log-${task.file}`).flex_none().px(6).py(1).rounded(3).border(1).border_color(EDGE).bg(`${EDGE}1f`).text_size(13).text_color(INK)
+        .cursor_pointer().hover((el) => el.bg(`${EDGE}55`)).tooltip("Diário da missão: últimas alterações, threads e próximo passo")
+        .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mission-log", kind: "dialog", width: 560, height: 560, props: { path: task.path, titulo: task.titulo } }); })
+        .child("🧭 Diário"))
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))
       .when(done, (el) => el.child(div().flex_1()).child(reopen));
     const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()
@@ -546,9 +562,8 @@ export default class Salao extends View {
     const mode = this.delegating.mode;
     const go = mode === "mapa" ? (a) => this.map(task, a)
       : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx)
-      : mode === "thread" ? (a, cx) => { this.delegating = null; this.openThread(task, { n: (task.threads || 0) + 1, foco: "" }, a, true, cx); cx.notify(); }
       : (a, cx) => this.delegate(task, a, cx);
-    const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : mode === "thread" ? "Nova thread com:" : dungeon ? "Central com:" : "Herói:";
+    const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : dungeon ? "Central com:" : "Herói:";
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(26).pr(8).pb(6).gap(6).items_center().flex_wrap()
       .child(div().text_size(14).text_color(t.dim).child(label))
       .child(this.chip(`dc-${task.file}`, "Claude", false, t, (cx) => go("claude", cx)))

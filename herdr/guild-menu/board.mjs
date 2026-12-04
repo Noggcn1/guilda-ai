@@ -48,11 +48,14 @@ function list() {
       const at = text.search(/^## Threads/m);
       const tail = at >= 0 ? text.slice(at).split(/\r?\n/).slice(1) : [];
       const end = tail.findIndex((l) => /^## /.test(l));
-      // Linha: "- [estado] AAAA-MM-DD (agente): foco" (estado = fazendo | aguardando | concluida; sem estado = aguardando).
+      // Linha: "- [estado] AAAA-MM-DD (agente ★N): foco" (estado = fazendo | aguardando | concluida; sem estado =
+      // aguardando). ★N é a dificuldade da própria thread (define modelo e nível); sem ela, vale a da missão.
       const lista = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).map((l, i) => {
         const m = l.match(/^\s*-\s+(?:\[(\w+)\]\s*)?(\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?\s*:?\s*(.*)$/);
         const estado = ["fazendo", "aguardando", "concluida"].includes(m?.[1]) ? m[1] : "aguardando";
-        return { n: i + 1, estado, data: m?.[2] ?? "", agente: (m?.[3] ?? "").trim(), foco: (m?.[4] ?? l).trim() };
+        const par = (m?.[3] ?? "").trim();
+        const d = Number.parseInt(par.match(/★\s*(\d)/)?.[1] ?? "", 10);
+        return { n: i + 1, estado, data: m?.[2] ?? "", agente: par.replace(/[,·]?\s*★\s*\d/, "").trim(), dificuldade: d >= 1 && d <= 5 ? d : 0, foco: (m?.[4] ?? l).trim() };
       });
       const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);

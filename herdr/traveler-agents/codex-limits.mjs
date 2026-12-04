@@ -104,6 +104,15 @@ try {
   const cache = JSON.parse(readFileSync(join(homedir(), ".codex", "models_cache.json"), "utf8"));
   models = (cache.models ?? []).filter((m) => m.visibility === "list" && typeof m.slug === "string").map((m) => m.slug);
 } catch {}
-if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, sessionFivePct: atual?.sessionFivePct ?? null, sessionWeekPct: atual?.sessionWeekPct ?? null, models });
+// Sem o cache (o Codex só cria models_cache.json depois do login e da primeira conversa), usa ao menos o
+// modelo padrão do config.toml e o da sessão mais recente, para o cartão não ficar sem nada.
+if (!models.length) {
+  const extra = new Set();
+  try { const m = readFileSync(join(homedir(), ".codex", "config.toml"), "utf8").match(/^\s*model\s*=\s*"([^"]+)"/m); if (m) extra.add(m[1]); } catch {}
+  if (atual?.model) extra.add(atual.model);
+  models = [...extra];
+}
+if (!result && !atual) result = { updatedAt: null, hp: null, sp: null, model: null, effort: null, tokens: null, sessionFivePct: null, sessionWeekPct: null, models };
+else if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, sessionFivePct: atual?.sessionFivePct ?? null, sessionWeekPct: atual?.sessionWeekPct ?? null, models });
 else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, tokens: atual.tokens, sessionFivePct: atual.sessionFivePct, sessionWeekPct: atual.sessionWeekPct, models };
 process.stdout.write(JSON.stringify(result));

@@ -64,16 +64,6 @@
   <!-- luz do lustre -->
   <circle cx="200" cy="300" r="220" fill="url(#luz)"/>
 
-  <!-- quadro de missões -->
-  <g transform="translate(36 300)" opacity="0.85">
-    <rect width="96" height="74" fill="#4a2e1f"/>
-    <rect x="4" y="4" width="88" height="66" fill="#6b4a2a"/>
-    <rect x="12" y="12" width="26" height="30" fill="#d8c89a"/><rect x="46" y="16" width="34" height="22" fill="#cdb98a"/>
-    <rect x="22" y="48" width="30" height="16" fill="#d8c89a"/><rect x="60" y="44" width="22" height="20" fill="#c4ae7c"/>
-    <g fill="#a33"><rect x="24" y="12" width="2" height="2"/><rect x="62" y="16" width="2" height="2"/>
-      <rect x="36" y="48" width="2" height="2"/><rect x="70" y="44" width="2" height="2"/></g>
-  </g>
-
   <!-- tochas -->
   <rect x="360" y="420" width="6" height="22" fill="#4a2e1f"/>
   <path d="M356 420Q363 398 370 420Z" fill="#ffb347"/>

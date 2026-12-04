@@ -81,7 +81,7 @@ function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
   mkdirSync(dir("pendentes"), { recursive: true });
   let name = `${today()}-${slug(t)}.md`, n = 2;
   while (STATUS.some((s) => existsSync(join(dir(s), name)))) name = `${today()}-${slug(t)}-${n++}.md`;
-  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${forma !== "missao" ? `forma: ${forma}\n` : ""}${para ? `para: ${para}\n` : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Resultado\n${forma === "dungeon" ? "\n## Threads\n" : ""}`;
+  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${forma !== "missao" ? `forma: ${forma}\n` : ""}${para ? `para: ${para}\n` : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Próximo passo\n\n## Resultado\n${forma === "dungeon" ? "\n## Threads\n" : ""}`;
   writeFileSync(join(dir("pendentes"), name), body, { flag: "wx" });
   return { file: name };
 }

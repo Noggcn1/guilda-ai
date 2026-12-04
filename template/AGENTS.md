@@ -53,6 +53,9 @@ mapeamento da missão, ainda em `pendentes/`.
 ## Andamento
 - 2026-12-03 (claude): o que foi feito.
 
+## Próximo passo
+Por onde o próximo agente continua (atualizado a cada passo e sempre ao pausar).
+
 ## Resultado
 Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 
@@ -82,6 +85,9 @@ Regras do quadro:
 6. Quando a pessoa disser que a tarefa está concluída ("concluído", "pode finalizar"), a IA move-a sozinha para `concluidas/` (Vitórias), registra a linha no Andamento e confere o Resultado, sem pedir nova confirmação.
 7. Só se registra aqui o que alguém pediu para registrar (task, estudo de viabilidade ou
    análise para futura demanda). Conversa solta não vira tarefa.
+8. Ao pegar uma tarefa que já tem Andamento, comece pelo **Próximo passo**; não refaça o que o Andamento registra como feito.
+9. Mantenha o Próximo passo atualizado a cada passo relevante, e sempre ao pausar, trocar de agente ou devolver a tarefa para `pendentes/`.
+10. Se outra IA está com a mesma tarefa em andamento (campo `agente` diferente e `atualizada` de hoje), pergunte à pessoa antes de seguir.
 
 ## Sessões e compartilhamento de contexto
 

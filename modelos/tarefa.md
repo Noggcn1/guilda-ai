@@ -19,4 +19,6 @@ O que foi levantado antes de começar (cenário, restrições, links). Opcional.
 
 ## Andamento
 
+## Próximo passo
+
 ## Resultado

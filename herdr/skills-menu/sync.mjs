@@ -8,7 +8,7 @@
 //      continuam só listadas, e o compartilhamento delas é manual (botão do Grimório).
 //   4) Atualiza <base>/skills/registro.json (estado de cada skill central por IA).
 // Imprime JSON: { skills, acoes, central }. `--ler` só lê e classifica, sem mover nem linkar.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -19,7 +19,8 @@ const BASE = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const CENTRAL = join(BASE, "skills");
 const HOME = homedir();
 const AI_DIR = { claude: join(HOME, ".claude", "skills"), codex: join(HOME, ".codex", "skills") };
-const OUTRA = { claude: "codex", codex: "claude" };
+const AIS = Object.keys(AI_DIR);
+const REGISTRO = join(CENTRAL, "registro.json");
 const SOMENTE_LER = process.argv.includes("--ler");
 const acoes = [];
 
@@ -29,8 +30,10 @@ const ehLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { re
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
 const naCentral = (p) => { const r = real(p); return Boolean(r) && lower(r + sep).startsWith(lower(resolve(CENTRAL) + sep)); };
 
-function varrer() {
-  return JSON.parse(execFileSync(process.execPath, [join(AQUI, "scan.mjs")], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+function varrer(central = false) {
+  const args = [join(AQUI, "scan.mjs")];
+  if (central) args.push(CENTRAL);
+  return JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
 }
 
 // Tamanho total e quantidade de arquivos: confere a cópia antes de apagar o original.
@@ -77,17 +80,47 @@ function ligar(nome, ai) {
   return true;
 }
 
-let registroAntigo = { desativadas: {} };
-try { registroAntigo = JSON.parse(readFileSync(join(CENTRAL, "registro.json"), "utf8")); } catch {}
-const desativada = (nome, ai) => (registroAntigo.desativadas?.[nome] ?? []).includes(ai);
+function linkDaCentral(link, pasta) {
+  return ehLink(link) && lower(real(link) ?? "") === lower(real(pasta) ?? pasta);
+}
 
-if (!SOMENTE_LER) {
-  mkdirSync(CENTRAL, { recursive: true });
+function desligar(nome, ai) {
+  const pasta = join(CENTRAL, nome);
+  const link = join(AI_DIR[ai], nome);
+  if (!existe(link)) return;
+  if (!linkDaCentral(link, pasta)) throw new Error("o caminho da IA está ocupado por outra instalação");
+  const outra = AIS.find((alvo) => alvo !== ai);
+  const outroLink = join(AI_DIR[outra], nome);
+  if (linkDaCentral(outroLink, pasta)) {
+    const destino = readlinkSync(outroLink);
+    if (lower(resolve(dirname(outroLink), destino)) !== lower(resolve(pasta))) {
+      unlinkSync(outroLink);
+      try { ligar(nome, outra); }
+      catch (e) { symlinkSync(destino, outroLink, "junction"); throw e; }
+    }
+  }
+  unlinkSync(link);
+}
+
+function salvar(registro) {
+  const temp = `${REGISTRO}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temp, JSON.stringify(registro, null, 2) + "\n");
+    renameSync(temp, REGISTRO);
+  } finally { if (existe(temp)) unlinkSync(temp); }
+}
+
+function lerRegistro() {
+  try { return JSON.parse(readFileSync(REGISTRO, "utf8")); }
+  catch (e) { if (e.code !== "ENOENT") throw e; return {}; }
+}
+
+function sincronizar(desativada) {
   // 1 e 2: move as pessoais para a central e compartilha as universais.
   for (const s of varrer()) {
     if (s.origem !== "pessoal" || !(s.ai === "claude" || s.ai === "codex")) continue;
     const dir = dirname(s.path), nome = basename(dir);
-    if (!/^[\w.-]+$/.test(nome) || ehLink(dir) || recente(dir)) continue;
+    if (!/^[\w.-]+$/.test(nome) || desativada(nome, s.ai) || ehLink(dir) || recente(dir)) continue;
     try {
       mover(dir, nome);
       acoes.push(`${nome}: movida para a central`);
@@ -97,36 +130,92 @@ if (!SOMENTE_LER) {
   for (const s of varrer()) {
     if (!naCentral(dirname(s.path)) || s.portabilidade !== "universal") continue;
     const nome = basename(real(dirname(s.path)));
-    for (const ai of ["claude", "codex"]) {
+    for (const ai of AIS) {
       if (desativada(nome, ai)) continue;
       try { if (ligar(nome, ai)) acoes.push(`${nome}: compartilhada com ${ai === "claude" ? "Claude" : "Codex"}`); } catch (e) { acoes.push(`${nome}: não compartilhada com ${ai} (${e.message})`); }
     }
   }
 }
 
-// Leitura final, já anotada com central/pendente.
-const lista = varrer();
-const grupos = new Map();
-for (const s of lista) {
-  s.central = naCentral(dirname(s.path));
-  if (s.central) { if (!grupos.has(s.name)) grupos.set(s.name, new Set()); grupos.get(s.name).add(s.ai); }
-}
-for (const s of lista) {
-  const ais = grupos.get(s.name);
-  const falta = s.central && ais ? ["claude", "codex"].find((ai) => !ais.has(ai) && !desativada(basename(dirname(s.path)), ai)) : null;
-  s.pendente = falta ?? "";
+function executar() {
+  const registro = lerRegistro();
+  const desativadas = Object.assign(Object.create(null), registro.desativadas);
+  const desativada = (nome, ai) => (desativadas[nome] ?? []).includes(ai);
+  const [acao, nome, ai] = process.argv.slice(2);
+  let desfazer;
+  try {
+    if (!SOMENTE_LER && acao) {
+      if (!["--desativar", "--reativar"].includes(acao) || !AIS.includes(ai) || !/^[\w-][\w.-]*$/.test(nome ?? "")) {
+        throw new Error("ação, nome ou IA inválida");
+      }
+      const pasta = join(CENTRAL, nome);
+      if (!naCentral(pasta) || ehLink(pasta) || !existsSync(join(pasta, "SKILL.md"))) throw new Error("skill fora da central");
+      const link = join(AI_DIR[ai], nome);
+      if (acao === "--desativar") {
+        const tinhaLink = linkDaCentral(link, pasta);
+        desligar(nome, ai);
+        if (tinhaLink) desfazer = () => ligar(nome, ai);
+        desativadas[nome] = AIS.filter((alvo) => alvo === ai || desativada(nome, alvo));
+      } else {
+        if (!desativada(nome, ai)) throw new Error("a skill não está desativada nessa IA");
+        if (existe(link) && !linkDaCentral(link, pasta)) throw new Error("o caminho da IA está ocupado por outra instalação");
+        if (ligar(nome, ai)) desfazer = () => desligar(nome, ai);
+        const restantes = desativadas[nome].filter((alvo) => alvo !== ai);
+        if (restantes.length) desativadas[nome] = restantes;
+        else delete desativadas[nome];
+      }
+      acoes.push(`${nome}: ${acao === "--desativar" ? "desativada" : "reativada"} no ${ai === "codex" ? "Codex" : "Claude"}`);
+    } else if (!SOMENTE_LER) {
+      for (const [nome, alvos] of Object.entries(desativadas)) {
+        if (!/^[\w-][\w.-]*$/.test(nome)) continue;
+        for (const ai of AIS.filter((alvo) => alvos.includes(alvo))) {
+          if (linkDaCentral(join(AI_DIR[ai], nome), join(CENTRAL, nome))) desligar(nome, ai);
+        }
+      }
+      sincronizar(desativada);
+    }
+
+    const encontrados = varrer(true);
+    const lista = encontrados.filter((s) => !s.catalogo);
+    const skills = encontrados.filter((s) => s.catalogo && !ehLink(dirname(s.path))).map((ref) => {
+      const pasta = dirname(ref.path);
+      const nome = basename(pasta);
+      const estado = {};
+      for (const ai of AIS) {
+        const link = join(AI_DIR[ai], nome);
+        const instalada = lista.find((s) => s.ai === ai && s.origem === "pessoal" && lower(dirname(s.path)) === lower(link) && linkDaCentral(link, pasta));
+        estado[ai] = instalada ? "ativa" : desativada(nome, ai) ? "desativada" : "pendente";
+        const dados = { central: true, nomeCentral: nome, pendente: "" };
+        if (instalada) Object.assign(instalada, dados, { estado: estado[ai] });
+        else if (estado[ai] === "desativada") {
+          const { catalogo, ...skill } = ref;
+          lista.push({ ...skill, ...dados, ai, estado: estado[ai], shared: false });
+        }
+      }
+      for (const s of lista.filter((s) => s.nomeCentral === nome && s.estado === "ativa")) {
+        s.pendente = AIS.find((ai) => estado[ai] === "pendente") ?? "";
+      }
+      return { nome, portabilidade: ref.portabilidade, sinais: ref.sinais, ...estado };
+    }).sort((a, b) => a.nome.localeCompare(b.nome));
+    const novo = { desativadas, skills };
+    const antigo = { desativadas: registro.desativadas ?? {}, skills: registro.skills ?? [] };
+    if (!SOMENTE_LER && JSON.stringify(novo) !== JSON.stringify(antigo)) salvar(novo);
+    process.stdout.write(JSON.stringify({ skills: lista, acoes, central: CENTRAL }));
+  } catch (e) {
+    desfazer?.();
+    throw e;
+  }
 }
 
-// 4: registro (só reescreve se mudou, para não gerar ruído no Git).
-if (!SOMENTE_LER && existsSync(CENTRAL)) {
-  const skills = [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([nome, ais]) => {
-    const ref = lista.find((s) => s.central && s.name === nome);
-    const estado = (ai) => (ais.has(ai) ? "ativa" : desativada(nome, ai) ? "desativada" : "pendente");
-    return { nome, portabilidade: ref?.portabilidade ?? "universal", sinais: ref?.sinais ?? [], claude: estado("claude"), codex: estado("codex") };
-  });
-  const novo = { desativadas: registroAntigo.desativadas ?? {}, skills };
-  const antigo = JSON.stringify({ desativadas: registroAntigo.desativadas ?? {}, skills: registroAntigo.skills ?? [] });
-  if (JSON.stringify(novo) !== antigo) writeFileSync(join(CENTRAL, "registro.json"), JSON.stringify(novo, null, 2) + "\n");
+try {
+  if (SOMENTE_LER) executar();
+  else {
+    mkdirSync(CENTRAL, { recursive: true });
+    const trava = `${REGISTRO}.lock`;
+    mkdirSync(trava);
+    try { executar(); } finally { rmdirSync(trava); }
+  }
+} catch (e) {
+  process.stdout.write(JSON.stringify({ error: e.message }));
+  process.exitCode = 1;
 }
-
-process.stdout.write(JSON.stringify({ skills: lista, acoes, central: CENTRAL }));

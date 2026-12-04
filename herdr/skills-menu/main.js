@@ -1,6 +1,6 @@
 // Grimório: as skills instaladas nesta máquina, de todas as IAs (Claude, Codex, pasta comum) e
 // dos plugins. Mostra de onde vem cada uma e quais já existem em mais de uma IA (compartilhadas).
-// Só lê (scan.mjs); abrir a pasta usa o explorador do sistema.
+// Sincroniza a central e gerencia os links pessoais por IA.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -55,20 +55,23 @@ export default class Grimorio extends View {
   }
 
   // Roda o sync.mjs (move/compartilha o que for automático) e lê o resultado já classificado.
-  scan(cx, silent = false) {
+  scan(cx, silent = false, args = []) {
     if (this.busy) return;
     this.busy = true;
     if (!silent) { this.loading = true; cx.notify(); }
     cx.spawn(async (cx) => {
       try {
-        const r = await exec("node", [SYNC], { timeout: 60000 });
+        const r = await exec("node", [SYNC, ...args], { timeout: 60000 });
+        const out = JSON.parse(r.stdout || "{}");
         if (r.code === 0) {
-          const out = JSON.parse(r.stdout || "{}");
           this.skills = out.skills ?? [];
           this.error = null;
           for (const a of out.acoes ?? []) notify({ title: "Grimório", body: a, level: /não /.test(a) ? "error" : "success" });
-        } else this.error = "Não consegui ler as skills.";
-      } catch { if (!silent) this.error = "Não consegui ler as skills (Node.js no PATH?)."; }
+        } else throw new Error(out.error || "Não consegui ler as skills.");
+      } catch (e) {
+        if (args.length) notify({ title: "Não consegui alterar a skill", body: e.message, level: "error" });
+        else if (!silent) this.error = e.message;
+      }
       this.busy = false;
       this.loading = false;
       cx.notify();
@@ -86,6 +89,7 @@ export default class Grimorio extends View {
 
   // A outra IA ainda não tem uma skill com este nome? Então dá para compartilhar com ela.
   shareTarget(s) {
+    if (s.estado === "desativada") return null;
     const other = s.ai === "claude" ? "codex" : s.ai === "codex" ? "claude" : null;
     if (!other || this.skills.some((x) => x.ai === other && x.name === s.name)) return null;
     return other;
@@ -93,14 +97,17 @@ export default class Grimorio extends View {
 
   // Cria a skill na outra IA (link para skills pessoais, cópia para as de plugin); não sobrescreve.
   share(s, target, cx) {
+    if (this.busy) return;
+    this.busy = true;
     cx.spawn(async (cx) => {
       try {
         const r = await exec("node", [SHARE, s.path, target], { timeout: 20000 });
         const out = JSON.parse(r.stdout || "{}");
         if (!out.ok) throw new Error(out.error || "falhou");
         notify({ title: `Skill ${s.name} compartilhada`, body: `${AIS[target].label} já pode usar (${out.modo === "link" ? "link para a original" : "cópia"}). Abra uma sessão nova para carregar.`, level: "success" });
-        this.scan(cx);
       } catch (e) { notify({ title: "Não consegui compartilhar", body: String(e.message ?? e), level: "error" }); }
+      this.busy = false;
+      this.scan(cx);
     });
   }
 
@@ -140,11 +147,12 @@ export default class Grimorio extends View {
   }
 
   row(s, t) {
-    const key = s.path;
+    const key = `${s.ai}-${s.path}`;
     const opened = this.open.has(key);
     const ai = AIS[s.ai] ?? AIS.agents;
     const origem = s.origem === "plugin" ? `plugin ${s.plugin}` : s.origem;
     const target = this.shareTarget(s);
+    const desativada = s.estado === "desativada";
     const comp = COMPAT[s.portabilidade] ?? COMPAT.universal;
     comp.tip = s.portabilidade === "universal" ? comp.tipBase : `${comp.tipBase}: ${s.sinais.join(", ")}`;
     const desc = opened || s.description.length <= SHORT ? s.description : `${s.description.slice(0, SHORT).trimEnd()}…`;
@@ -158,6 +166,13 @@ export default class Grimorio extends View {
         .child(this.badge(ai.label, ai.color, true))
         .child(this.badge(origem, t.dim, false, s.central ? { id: `or-${key}`, tip: "Guardada na central da guilda (base privada); as IAs usam links para ela" } : {}))
         .when(s.central, (el) => el.child(this.badge("📚 central", "#d9b36a", false)))
+        .when(Boolean(s.estado), (el) => el
+          .child(this.badge(desativada ? "Desativada" : "Ativa", t.dim, false))
+          .child(this.badge(desativada ? "Reativar" : "Desativar", ai.color, false, {
+            id: `toggle-${key}`,
+            tip: `${desativada ? "Reativa" : "Desativa"} a skill no ${ai.label}`,
+            onClick: (cx) => this.scan(cx, true, [desativada ? "--reativar" : "--desativar", s.nomeCentral, s.ai]),
+          })))
         // Ao lado da origem: o botão de compartilhar; depois do clique vira "compartilhada".
         // Skill ⚠ da central fica pendente até você aprovar aqui.
         .when(Boolean(target), (el) => el.child(this.badge(`${s.central && s.portabilidade !== "universal" ? "⏳ aprovar no" : "⇄ usar no"} ${AIS[target]?.label}`, AIS[target]?.color, true, {

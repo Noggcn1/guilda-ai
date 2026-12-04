@@ -6,6 +6,8 @@ links para cá (`~/.claude/skills/<nome>` e `~/.codex/skills/<nome>`), então ex
 - O Grimório (painel do HERDR) move para cá as skills pessoais que aparecem em `~/.claude/skills` ou `~/.codex/skills`.
 - Skills "universais" (✓) ganham link nas duas IAs sozinhas. As ⚠ (recursos de uma IA só) ficam
   pendentes até você aprovar no Grimório.
-- `registro.json` guarda o estado por IA (ativa, pendente ou desativada). Para impedir que uma skill
-  volte a ser ligada numa IA, ponha o nome em `desativadas`: `{ "desativadas": { "nome": ["codex"] } }`.
+- Na linha de Claude ou Codex, clique em **Desativar** para remover o link daquela IA. A linha
+  continua visível para você clicar em **Reativar** e recriar o link para a mesma skill na central.
+- `registro.json` guarda o estado por IA (ativa, pendente ou desativada) e a preferência em
+  `desativadas`. O Grimório respeita essa preferência quando atualiza a lista.
 - Skills de plugin e as sincronizadas da conta não ficam aqui (o plugin/conta reescreve a pasta).

@@ -130,7 +130,8 @@ usam links para elas (`~/.claude/skills/<nome>`, `~/.codex/skills/<nome>`). O pa
 - se for universal (✓ serve para as duas IAs), ganha link nas duas sozinha; se for ⚠ (recursos de uma IA só),
   fica **pendente** até a pessoa aprovar no Grimório;
 - skills de plugin e as sincronizadas da conta **não** entram aqui (só ficam listadas); o compartilhamento delas é manual;
-- `skills/registro.json` guarda o estado por IA; para impedir uma skill numa IA, ponha em `desativadas`.
+- Use **Desativar** ou **Reativar** na linha da IA no Grimório. O painel registra a preferência
+  em `skills/registro.json` e remove ou recria o link daquela IA. A skill desativada segue visível.
 Nunca coloque segredos dentro de uma skill.
 
 ## Laboratório (criar skills e plugins)

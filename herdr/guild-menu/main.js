@@ -4,9 +4,12 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { salao } from "./salao.js";
-import { agents, appHome, exec, run, theme, checking, notify } from "herdr";
+import { agents, appHome, exec, hc, readTextFile, run, theme, checking, notify, writeTextFile } from "herdr";
 
 // Nome da aba que a guilda abre para uma missão (serve para achar a IA que já está nela).
+// Abas abertas para missões (nome da aba → missão, IA e dificuldade de quando abriu). O cartão do
+// herói lê este arquivo para travar o seletor de modelo; o salão o usa para subir o nível.
+const MISSOES = `${appHome()}/data/guild-menu/missoes-abertas.json`;
 const tabName = (task) => [...task.titulo].slice(0, 24).join("");
 
 const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
@@ -43,11 +46,14 @@ const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 
 // Abre a IA no nível certo pela dificuldade da missão (tabela "Dificuldade → modelo e fluxo" do AGENTS.md):
 // tarefa simples usa modelo leve e menos esforço, gastando menos tokens. Sem dificuldade, usa o padrão da IA.
+function nivel(d) {
+  return { model: d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", effort: d <= 2 ? "low" : d === 3 ? "medium" : "high" };
+}
 function heroArgv(agent, task, prompt) {
   const d = task?.dificuldade || 0;
   if (!d) return [agent, prompt];
-  const effort = d <= 2 ? "low" : d === 3 ? "medium" : "high";
-  if (agent === "claude") return ["claude", "--model", d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", "--effort", effort, prompt];
+  const { model, effort } = nivel(d);
+  if (agent === "claude") return ["claude", "--model", model, "--effort", effort, prompt];
   if (agent === "codex") return ["codex", "-c", `model_reasoning_effort="${effort}"`, prompt];
   return [agent, prompt];
 }
@@ -55,7 +61,10 @@ function heroArgv(agent, task, prompt) {
 export default class Salao extends View {
   init(_props, cx) {
     this.loading = true;
-    this.open = new Set();      // seções recolhidas (começa tudo aberto)
+    // Grupos recolhidos (lembrado entre aberturas); por padrão só as Vitórias começam recolhidas.
+    let fechados = ["concluidas"];
+    try { const v = JSON.parse(localStorage.getItem("recolhidos")); if (Array.isArray(v)) fechados = v; } catch {}
+    this.open = new Set(fechados);
     this.board = null;
     this.boardError = null;
     this.boardType = "task";
@@ -88,7 +97,55 @@ export default class Salao extends View {
 
   async loadBoard() {
     try { this.board = await this.board_(["list"]); this.boardError = null; }
-    catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; }
+    catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
+    await this.subirNivel().catch(() => {});
+  }
+
+  async lerMissoes() {
+    const text = await readTextFile(MISSOES).catch(() => null);
+    let m = {};
+    try { m = JSON.parse(text) ?? {}; } catch {}
+    return { text, m };
+  }
+
+  async gravarMissoes(muda) {
+    for (let i = 0; i < 3; i++) {
+      const { text, m } = await this.lerMissoes();
+      muda(m);
+      // Esquece abas que já fecharam.
+      const vivas = new Set(agents().map((a) => a.tab_name));
+      for (const k of Object.keys(m)) if (!vivas.has(k) && Date.now() - (m[k].aberta ?? 0) > 60000) delete m[k];
+      try { await writeTextFile(MISSOES, JSON.stringify(m, null, 2) + "\n", text); return; } catch {}
+    }
+  }
+
+  abrirMissao(task, agent, nome, argv) {
+    run("tab.new", { folder: GUILDA, argv, name: nome });
+    this.gravarMissoes((m) => { m[nome] = { file: task.file, agente: agent, dificuldade: task.dificuldade || 0, aberta: Date.now() }; }).catch(() => {});
+  }
+
+  // A IA subiu a dificuldade (pedido mais aprofundado): a aba do Claude troca para o modelo e o
+  // nível maiores na mesma conversa; a do Codex é avisada para reabrir pelo Herói.
+  async subirNivel() {
+    const { m } = await this.lerMissoes();
+    const tarefas = [...(this.board?.["pendentes"] ?? []), ...(this.board?.["em-andamento"] ?? [])];
+    const subir = [];
+    for (const [nome, reg] of Object.entries(m)) {
+      const task = tarefas.find((x) => x.file === reg.file);
+      if (!task || !(task.dificuldade > (reg.dificuldade || 0))) continue;
+      const vivo = agents().find((a) => a.tab_name === nome);
+      if (!vivo) continue;
+      const { model, effort } = nivel(task.dificuldade);
+      if (reg.agente === "claude") {
+        await hc(["send", vivo.address, `/model ${model}`]).catch(() => {});
+        await hc(["send", vivo.address, `/effort ${effort}`]).catch(() => {});
+        notify({ title: `Missão subiu para ${"★".repeat(task.dificuldade)}`, body: `${task.titulo}: Claude agora em ${model}, esforço ${effort}.`, level: "success" });
+      } else {
+        notify({ title: `Missão subiu para ${"★".repeat(task.dificuldade)}`, body: `${task.titulo}: reabra o Codex pelo ⚔ Herói para usar esforço ${effort}.`, level: "info" });
+      }
+      subir.push([nome, task.dificuldade]);
+    }
+    if (subir.length) await this.gravarMissoes((mm) => { for (const [nome, d] of subir) if (mm[nome]) mm[nome].dificuldade = d; });
   }
 
   addBoard(cx) {
@@ -144,7 +201,7 @@ export default class Salao extends View {
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: tabName(task) });
+    this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt));
   }
 
   // Reabrir: se já existe uma IA aberta com esta missão, só volta o cartão para a campanha e
@@ -168,7 +225,7 @@ export default class Salao extends View {
         await this.board_(["move", task.file, "em-andamento"]);
         await this.loadBoard();
         const prompt = `A missão tarefas/em-andamento/${task.file} foi reaberta porque ainda precisa de ajustes. Leia o AGENTS.md e o arquivo da missão (Contexto, Andamento e Resultado), pergunte o que precisa mudar, registre o andamento (data e agente) e atualize o Resultado ao concluir.`;
-        run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: tabName(task) });
+        this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt));
       } catch (e) { notify({ title: "Não consegui reabrir a missão", body: String(e.message ?? e), level: "error" }); }
       cx.notify();
     });
@@ -178,7 +235,7 @@ export default class Salao extends View {
   map(task, agent) {
     this.delegating = null;
     const prompt = `Vamos mapear a missão tarefas/${task.status}/${task.file} ANTES de começar. Leia o AGENTS.md, regras/, contexto/decisoes.md e os resumos recentes em sessoes/, depois o arquivo da missão. Faça perguntas para entender o cenário e junte contexto comigo. Não execute a missão, não mova o arquivo e não preencha o agente: ela continua em pendentes. Ao final, registre o que ficou combinado numa seção "## Contexto" do arquivo (ajustando Objetivo e Critérios de pronto se preciso) e uma linha em Andamento.`;
-    run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: ("Mapa: " + task.titulo).slice(0, 24) });
+    this.abrirMissao(task, agent, ("Mapa: " + task.titulo).slice(0, 24), heroArgv(agent, task, prompt));
   }
 
   // Abre o arquivo da missão (ou a pasta) no programa padrão do sistema.
@@ -190,6 +247,7 @@ export default class Salao extends View {
 
   toggle(key, cx) {
     this.open.has(key) ? this.open.delete(key) : this.open.add(key);
+    try { localStorage.setItem("recolhidos", JSON.stringify([...this.open])); } catch {}
     cx.notify();
   }
 
@@ -212,7 +270,10 @@ export default class Salao extends View {
     const group = (label, kids) => v_flex().gap(3)
       .child(div().text_size(12).text_color(t.dim).child(label.toUpperCase()))
       .child(h_flex().gap(6).items_center().flex_wrap().children(kids));
-    const input = v_flex().id("board-new").flex_none().px(10).py(4).gap(8)
+    // Criar missão: a pessoa pede a uma IA, que cria e define a dificuldade (regras no AGENTS.md).
+    const input = div().flex_none().px(12).pt(4).pb(2).text_size(13).text_color(t.dim)
+      .child("Peça a missão a uma IA: ela forja o pergaminho e define a dificuldade.");
+    const _form = () => v_flex().id("board-new").flex_none().px(10).py(4).gap(8)
       .child(Input.new(this.boardInput).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
       .child(group("Tipo", KINDS.map((k) => btn(`bt-${k.id}`, `${k.icon} ${k.label}`, this.boardType === k.id, t.accent, (cx) => { this.boardType = k.id; cx.notify(); }))))
       .child(group("Forma", FORMS.map((f) => btn(`bf-${f.id}`, `${f.icon} ${f.label}`, this.boardForm === f.id, f.bright, (cx) => { this.boardForm = f.id; cx.notify(); }))))
@@ -228,9 +289,14 @@ export default class Salao extends View {
       const all = b?.[col.id] ?? [];
       const shown = col.id === "concluidas" && !this.allDone ? all.slice(0, DONE_SHOWN) : all;
       const color = col.id === "em-andamento" ? t.ansi4 : col.id === "concluidas" ? t.ansi2 : t.ansi3;
-      const title = h_flex().flex_none().px(10).pt(10).pb(2).gap(8).items_center()
+      const fechado = this.open.has(col.id);
+      const title = h_flex().id(`col-${col.id}`).flex_none().px(10).pt(10).pb(2).gap(8).items_center().cursor_pointer()
+        .tooltip(fechado ? "Mostrar as missões" : "Ocultar as missões")
+        .hover((el) => el.text_color(t.foreground)).on_click((_e, cx) => this.toggle(col.id, cx))
+        .child(div().flex_none().w(12).text_size(12).text_color(t.dim).child(fechado ? "▸" : "▾"))
         .child(div().size(9).flex_none().bg(color))
         .child(div().flex_1().text_size(14).text_color(t.dim).child(`${col.label} (${all.length})`));
+      if (fechado) return [title];
       const rows = shown.flatMap((task) => this.taskRows(task, color, t));
       if (col.id === "concluidas" && all.length > DONE_SHOWN) {
         rows.push(div().id("done-more").flex_none().pl(26).py(3).text_size(14).text_color(t.dim).cursor_pointer()
@@ -280,9 +346,9 @@ export default class Salao extends View {
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
     const stars = h_flex().flex_none().items_center().children([1, 2, 3, 4, 5].map((n) =>
-      div().id(`star-${n}-${task.file}`).flex_none().text_size(17).cursor_pointer().text_color(n <= task.dificuldade ? STAR : INK_DIM)
-        .tooltip(`Dificuldade ${n} de 5 (clique para mudar)`)
-        .on_click((_e, cx) => { cx.stop_propagation(); this.setLevel(task.file, n, cx); }).child(n <= task.dificuldade ? "★" : "☆")));
+      div().id(`star-${n}-${task.file}`).flex_none().text_size(17).text_color(n <= task.dificuldade ? STAR : INK_DIM)
+        .tooltip(`Dificuldade ${task.dificuldade || "—"} de 5: definida pela IA; sobe só quando você pedir algo mais aprofundado`)
+        .child(n <= task.dificuldade ? "★" : "☆")));
     const form = FORM[task.forma] ?? FORM.missao;
     const detail = task.forma === "dungeon" ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
@@ -318,6 +384,17 @@ export default class Salao extends View {
       .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("⚔ Salão da Guilda"))
+        .child(div().id("board-all").flex_none().px(5).rounded(3).text_size(15).text_color(t.dim)
+          .tooltip(COLUMNS.every((c) => this.open.has(c.id)) ? "Mostrar todas as missões" : "Ocultar todas as missões")
+          .hover((el) => el.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            const tudo = COLUMNS.every((c) => this.open.has(c.id));
+            this.open = new Set(tudo ? [] : COLUMNS.map((c) => c.id));
+            try { localStorage.setItem("recolhidos", JSON.stringify([...this.open])); } catch {}
+            cx.notify();
+          })
+          .child(COLUMNS.every((c) => this.open.has(c.id)) ? "⊞" : "⊟"))
         .child(div().id("board-folder").flex_none().px(5).rounded(3).text_size(16).text_color(t.dim).tooltip(`Abrir a pasta da guilda (${GUILDA})`)
           .hover((el) => el.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.openPath(GUILDA); }).child("📂")))

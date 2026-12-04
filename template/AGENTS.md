@@ -75,6 +75,18 @@ vivem só na base privada, nunca no repositório público da skill nem no reposi
 **Dificuldade** (1 a 5): 1 trivial · 2 simples · 3 média · 4 difícil · 5 muito difícil/arriscada.
 Renomear uma missão muda só o `titulo:` (o nome do arquivo não muda).
 
+**Criar missão:** a pessoa descreve a tarefa a uma IA, e a IA cria o pergaminho (o painel não tem
+formulário). Use `node <herdr>/mods/guild-menu/board.mjs add "<título>" <tipo> "<projeto>" <dificuldade> <forma> "<para>"`
+(no Windows, `<herdr>` é `~/.config/herdr-app`) ou copie o modelo acima. A IA escolhe tipo, forma
+e **dificuldade** pela tabela "Dificuldade → modelo e fluxo" e preenche Objetivo e Contexto com o que
+a pessoa disse.
+
+**Estrelas travadas:** a dificuldade não muda depois de criada, **a não ser que a pessoa peça algo
+mais detalhado ou aprofundado**. Aí a IA sobe a dificuldade
+(`board.mjs set <arquivo> dificuldade <n>`) e registra no Andamento. O painel troca sozinho o modelo
+e o nível da aba do Claude; no Codex, a pessoa reabre pelo ⚔ Herói. Nas abas de missão o seletor de
+modelo do cartão fica travado; para escolher modelo e nível à vontade, use uma aba normal.
+
 Regras do quadro:
 
 1. Ao pegar uma tarefa, mova-a para `em-andamento/`, preencha `agente` e atualize `atualizada`.
@@ -103,10 +115,10 @@ nível certo pela dificuldade; quem abrir a IA à mão segue a mesma tabela.
 
 - Tarefa sem `dificuldade`: estime antes de começar (quantos arquivos; envolve autenticação,
   segurança, pagamento ou contrato de API?) e preencha o campo.
-- **Modelo fraco demais para a tarefa:** antes de implementar, pare, registre no Andamento e peça
-  à pessoa para trocar (Claude: `/model` e `/effort`; Codex: `/model`).
+- **Pedido mais aprofundado:** só então suba a dificuldade (ver "Estrelas travadas"); o nível da
+  aba acompanha.
 - **Escalar:** duas validações falhando seguidas, ou causa raiz não encontrada → pare, registre e
-  sugira o modelo mais forte.
+  sugira à pessoa subir a dificuldade (não suba sozinha).
 - **Voltar:** feita a parte difícil, validação e registro podem seguir no modelo leve.
 
 ## Sessões e compartilhamento de contexto

@@ -523,7 +523,11 @@ export default class Salao extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); }).child(text);
     const menu = (mode) => (cx) => { const d = this.delegating; this.delegating = d && d.file === task.file && d.mode === mode ? null : { file: task.file, mode }; cx.notify(); };
     // Na dungeon, a central e as threads ficam na árvore abaixo do pergaminho.
-    const heroi = dungeon ? [] : [act("delegate", "⚔ Herói", "Enviar um herói (IA)", menu("campanha"))];
+    // Dungeon: botão da central (vai até ela se aberta; senão pergunta a IA e abre).
+    const heroi = dungeon
+      ? [act("central", "🏰 Central", this.missionTab(task) ? "Ir até o terminal da central" : "Abrir o terminal da central (escolha a IA)",
+          (cx) => { if (!this.focusCentral(task)) menu("campanha")(cx); })]
+      : [act("delegate", "⚔ Herói", "Enviar um herói (IA)", menu("campanha"))];
     const actions = task.status === "pendentes"
       ? [act("map", "🗺 Mapear", "Mapear com uma IA (reunir contexto antes da campanha)", menu("mapa")),
          ...heroi,

@@ -11,7 +11,7 @@ cd guilda-ai
 node install.mjs        # pergunta onde ficará a base
 ```
 
-Ou com argumentos: `node install.mjs --base "/caminho/da/base" [--herdr "~/.config/herdr-app"] [--sem-herdr] [--sem-ligar]`.
+Ou com argumentos: `node install.mjs --base "/caminho/da/base" [--herdr "~/.config/herdr-app"] [--sem-herdr] [--instalar-herdr] [--sem-ligar]`.
 
 O passo `ligar.mjs` (pule com `--sem-ligar`) faz as regras valerem também em projetos e worktrees: acrescenta uma linha curta nas instruções globais do Claude e do Codex e libera a base para o Claude gravar a partir de outra pasta. Pode rodar sozinho: `node ligar.mjs --base "<base>"`.
 

@@ -14,7 +14,7 @@ Tudo é Markdown versionado no Git. Idioma: português do Brasil, com acentuaç�
 2. Rode `node install.mjs --base "<pasta escolhida>"` na raiz deste repositório.
    - Copia `template/` para a base, sem sobrescrever arquivos existentes.
    - Se o HERDR existir (`~/.config/herdr-app`), instala o mod `guild-menu` (painel visual
-     Salão da Guilda) apontando para a base escolhida. Use `--sem-herdr` para pular.
+     Salão da Guilda) apontando para a base escolhida. Se o HERDR não existir na máquina, o instalador oferece instalá-lo (`--instalar-herdr` aceita sem perguntar); `--sem-herdr` pula.
    - Liga o Claude e o Codex à guilda em qualquer pasta (`ligar.mjs`): uma linha curta nas instruções
      globais (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`) apontando para o `AGENTS.md` da base, e a base
      liberada no Claude (`permissions.additionalDirectories`). Faz backup e não repete. Use `--sem-ligar` para pular.

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Instala a Guilda AI numa máquina nova.
-//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--sem-ligar]
+//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--instalar-herdr] [--sem-ligar]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -21,8 +21,28 @@ const semHerdr = args.includes("--sem-herdr");
 let herdr = null;
 if (!semHerdr) {
   const padrao = join(homedir(), ".config", "herdr-app");
+  // Sem o HERDR na máquina, oferece instalar o app oficial (baixa e executa o instalador de releases.herdr.dev).
+  const temLayout = (d) => existsSync(join(d, "mods", "traveler-tabs"));
+  if (!flag("--herdr") && !existsSync(padrao)) {
+    const win = process.platform === "win32";
+    const cmd = win ? "irm https://releases.herdr.dev/app/install.ps1 | iex" : "curl -fsSL https://releases.herdr.dev/app/install.sh | sh";
+    const r = args.includes("--instalar-herdr") ? "s" : (await ask(`HERDR não encontrado. Instalar agora? Executa: ${cmd}  (s/n)`, "s")).toLowerCase();
+    if (r.startsWith("s")) {
+      try {
+        if (win) execFileSync("powershell", ["-NoProfile", "-Command", cmd], { stdio: "inherit" });
+        else execFileSync("sh", ["-c", cmd], { stdio: "inherit" });
+        console.log("HERDR instalado. Abrindo para ele criar a pasta de configuração e o layout traveler...");
+        try {
+          const exe = win ? join(process.env.LOCALAPPDATA ?? "", "Programs", "herdr-app", "herdr-app.exe") : "herdr-app";
+          spawn(exe, [], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+        } catch {}
+        for (let i = 0; i < 45 && !temLayout(padrao); i++) await new Promise((ok) => setTimeout(ok, 1000));
+      } catch (e) { console.log(`Não consegui instalar o HERDR automaticamente (${e.message}). Instale por https://github.com/herdrdev/herdr-app e rode este instalador de novo.`); }
+    }
+  }
   herdr = resolve(flag("--herdr") ?? await ask("Pasta do HERDR (herdr-app); vazio para pular o painel visual", existsSync(padrao) ? padrao : ""));
   if (herdr === resolve("")) herdr = null;
+  else if (!temLayout(herdr)) console.log("Aviso: o layout traveler ainda não existe (o HERDR cria ao abrir pela primeira vez). Abra o HERDR uma vez e rode este instalador de novo; ele é idempotente e acrescenta o Grimório e o Laboratório.");
 }
 rl.close();
 

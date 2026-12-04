@@ -85,6 +85,23 @@ if (herdr) {
     copiar(join(AQUI, "herdr", mod), destino);
     console.log(`Painel ${mod} instalado em: ${destino} (reinicie o HERDR)`);
   }
+  // Confere o caminho da base gravado nos mods: um marcador sem substituir ou uma barra perdida faz o Salão
+  // ler uma pasta que não existe e mostrar o quadro vazio.
+  const problemas = [];
+  for (const [mod, arq, re] of [["guild-menu", "main.js", /const GUILDA = ("(?:[^"\\]|\\.)*");/], ["guild-menu", "board.mjs", /GUILDA_DIR \|\| ("(?:[^"\\]|\\.)*");/]]) {
+    const f = join(herdr, "mods", mod, arq);
+    if (!existsSync(f)) continue;
+    const t = readFileSync(f, "utf8");
+    if (t.includes("__GUILDA_DIR__") || t.includes("__CLOUD_CWD__")) { problemas.push(`${mod}/${arq}: marcador do caminho da base sem substituir`); continue; }
+    const m = t.match(re);
+    let gravado = null;
+    try { gravado = m ? JSON.parse(m[1]) : null; } catch {}
+    if (!gravado || resolve(gravado) !== resolve(base) || !existsSync(join(gravado, "tarefas"))) problemas.push(`${mod}/${arq}: caminho gravado (${gravado ?? "não encontrado"}) não é a base ${base}`);
+  }
+  if (problemas.length) {
+    console.log(["ATENÇÃO: o Salão da Guilda pode abrir vazio:", ...problemas].join("\n  - "));
+    process.exitCode = 1;
+  } else console.log("Caminho da base conferido nos mods do Salão.");
   // Registra Grimório e Laboratório no layout e na barra de abas (idempotente).
   execFileSync(process.execPath, [join(AQUI, "herdr", "register-panels.mjs"), herdr], { stdio: "inherit" });
   // Personalizações do layout Traveler (cartão do herói, retratos nas abas, imagem do espaço): patches idempotentes.

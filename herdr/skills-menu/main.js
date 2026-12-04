@@ -52,7 +52,8 @@ export default class Grimorio extends View {
     this.search.on("change", (_e, cx) => { this.shown = PAGE; cx.notify(); });
     if (checking()) { this.loading = false; return; }
     this.scan(cx);
-    // Skill nova que aparecer em qualquer IA é pega aqui: pessoais vão para a central e as ✓ são compartilhadas.
+    // Relê a cada minuto. Só com a central automática ligada (opcional, por máquina) as skills novas
+    // vão para a central; desligada, o Grimório apenas lista o que a pessoa já tem.
     cx.timer.every(60000, (cx) => this.scan(cx, true));
   }
 
@@ -67,6 +68,7 @@ export default class Grimorio extends View {
         const out = JSON.parse(r.stdout || "{}");
         if (r.code === 0) {
           this.skills = out.skills ?? [];
+          this.auto = out.automatico === true;
           this.error = null;
           for (const a of out.acoes ?? []) notify({ title: "Grimório", body: a, level: /não /.test(a) ? "error" : "success" });
         } else throw new Error(out.error || "Não consegui ler as skills.");
@@ -214,7 +216,14 @@ export default class Grimorio extends View {
           .hover((e) => e.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.scan(cx)).child("↻")))
       .child(v_flex().flex_none().px(10).py(6).gap(6)
         .child(Input.new(this.search).h(34).px(8).border(1).border_color(t.accent).bg(`${t.background}cc`).text_size(15).text_color(t.foreground))
-        .child(h_flex().gap(6).items_center().flex_wrap().children(FILTERS.map((f) => this.chip(f, t)))))
+        .child(h_flex().gap(6).items_center().flex_wrap().children(FILTERS.map((f) => this.chip(f, t))))
+        .child(div().id("sk-auto").flex_none().text_size(12).cursor_pointer().text_color(this.auto ? "#d9b36a" : t.dim)
+          .tooltip(this.auto
+            ? "Ligada nesta máquina: skills pessoais novas vão para a central da guilda e as ✓ são ligadas nas duas IAs. Clique para desligar."
+            : "Desligada: o Grimório só mostra as skills e plugins que você já tem; nada é movido nem ligado sozinho. Clique para ligar nesta máquina.")
+          .hover((e) => e.text_color(t.foreground))
+          .on_click((_e, cx) => this.scan(cx, true, ["--auto", this.auto ? "off" : "on"]))
+          .child(`📚 Central automática: ${this.auto ? "ligada" : "desligada"}`)))
       .child(v_flex().flex_1().min_h(0).py(4).overflow_y_scrollbar().mode("always").children(body));
   }
 }

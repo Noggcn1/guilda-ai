@@ -123,18 +123,22 @@ registro de trabalho; o código e a documentação do projeto sobem apenas no re
 - Commits e pull requests saem só em nome da pessoa: nenhuma IA (Claude, Codex ou outra) entra
   como autora ou coautora. Não adicione `Co-Authored-By`, “Generated with” nem assinatura de IA.
 
-## Skills (central da guilda)
+## Skills e plugins (de cada pessoa, nada obrigatório)
 
-As skills **pessoais** de todas as IAs ficam em `skills/<nome>/` (esta pasta, versionada na base privada); as IAs
-usam links para elas (`~/.claude/skills/<nome>`, `~/.codex/skills/<nome>`). O painel Grimório (HERDR) cuida disso:
+Cada pessoa usa as skills e plugins que já tem na máquina; a guilda não instala, não move e não
+exige nenhum. O painel Grimório (HERDR) só **lista** o que existe em cada IA (Claude, Codex, plugins)
+e mostra se dá para usar nas duas.
 
-- skill pessoal nova em qualquer IA é movida para `skills/` e o lugar original vira link;
-- se for universal (✓ serve para as duas IAs), ganha link nas duas sozinha; se for ⚠ (recursos de uma IA só),
-  fica **pendente** até a pessoa aprovar no Grimório;
-- skills de plugin e as sincronizadas da conta **não** entram aqui (só ficam listadas); o compartilhamento delas é manual;
-- Use **Desativar** ou **Reativar** na linha da IA no Grimório. O painel registra a preferência
-  em `skills/registro.json` e remove ou recria o link daquela IA. A entrada desativada aparece
-  apenas no filtro **Desativadas**.
+- Instalar mais é escolha da pessoa e fica só na máquina dela (`~/.claude/skills`, `~/.codex/skills`
+  ou o plugin), sem ir para a guilda nem para outras máquinas.
+- **Central automática (opcional, por máquina, desligada por padrão):** ligada no Grimório, as skills
+  pessoais novas passam a ficar em `skills/<nome>/` (esta pasta) com links nas IAs; as ✓ (servem para
+  as duas IAs) são ligadas nas duas, e as ⚠ ficam pendentes até a pessoa aprovar. Skills de plugin e as
+  sincronizadas da conta nunca entram. A preferência fica no HERDR da máquina, não na base.
+- Compartilhar uma skill com a outra IA é sempre um clique da pessoa ("⇄ usar no …"), nunca automático
+  com a central desligada.
+- **Desativar/Reativar** (skills da central) ficam registrados em `skills/registro.json`.
+- Nenhuma IA instala skill ou plugin por conta própria: só quando a pessoa pedir.
 Nunca coloque segredos dentro de uma skill.
 
 ## Laboratório (criar skills e plugins)

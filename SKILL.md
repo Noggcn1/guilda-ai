@@ -48,12 +48,14 @@ e plugins), com busca, filtros (Claude, Codex, Plugins, Compartilhadas) e a orig
 skill presente em mais de uma IA aparece como "⇄ compartilhada". É instalado pelo `install.mjs`
 (`herdr/skills-menu/`) e lê as skills e, no botão "⇄ Usar também no Codex/Claude", compartilha uma skill com a outra IA (`share.mjs`: link para skills pessoais, cópia para as de plugin; nunca sobrescreve).
 
-### Central de skills
+### Central de skills (opcional)
 
-O Grimório roda o `sync.mjs` ao abrir e a cada minuto: skills pessoais novas (em `~/.claude/skills` ou
-`~/.codex/skills`) são movidas para `<base>/skills/` e viram links; as universais (✓) são ligadas nas duas
-IAs; as ⚠ ficam **pendentes** até aprovar no painel. Skills de plugin e sincronizadas não são movidas.
-Detalhes e como desativar uma skill numa IA: `template/skills/README.md`.
+Nada de skills ou plugins é instalado ou exigido pela guilda: cada pessoa usa o que já tem, e o Grimório
+só lista. Instalar mais fica na máquina da pessoa. A **Central automática** é opcional, por máquina e
+desligada por padrão (botão no Grimório; `sync.mjs --auto on|off`, preferência em
+`<herdr>/data/skills-menu/preferencias.json`). Ligada, o `sync.mjs` move as skills pessoais novas para
+`<base>/skills/` e cria os links; detalhes em `template/skills/README.md`. Não instale skills nem plugins
+sem a pessoa pedir.
 
 ## Laboratório do Alquimista (criar skills e plugins)
 

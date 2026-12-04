@@ -7,7 +7,10 @@
 //   3) Skills de plugin e as sincronizadas da conta NÃO são movidas (o plugin/conta reescreve a pasta);
 //      continuam só listadas, e o compartilhamento delas é manual (botão do Grimório).
 //   4) Atualiza <base>/skills/registro.json (estado de cada skill central por IA).
-// Imprime JSON: { skills, acoes, central }. `--ler` só lê e classifica, sem mover nem linkar.
+// Tudo isso é OPCIONAL e vale por máquina: com a central automática desligada (o padrão), o Grimório só lista o
+// que a pessoa já tem (skills e plugins de cada IA) e não move nem liga nada sozinho. Liga/desliga: `--auto on|off`
+// (preferência em <herdr>/data/skills-menu/preferencias.json, fora da base: não vai para outras máquinas).
+// Imprime JSON: { skills, acoes, central, automatico }. `--ler` só lê e classifica, sem mover nem linkar.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -22,6 +25,9 @@ const AI_DIR = { claude: join(HOME, ".claude", "skills"), codex: join(HOME, ".co
 const AIS = Object.keys(AI_DIR);
 const REGISTRO = join(CENTRAL, "registro.json");
 const SOMENTE_LER = process.argv.includes("--ler");
+const PREFS = join(AQUI, "..", "..", "data", "skills-menu", "preferencias.json");
+function lerPrefs() { try { return JSON.parse(readFileSync(PREFS, "utf8")) ?? {}; } catch { return {}; } }
+let AUTO = lerPrefs().centralAutomatica === true;
 const acoes = [];
 
 const lower = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
@@ -144,7 +150,13 @@ function executar() {
   const [acao, nome, ai] = process.argv.slice(2);
   let desfazer;
   try {
-    if (!SOMENTE_LER && acao) {
+    if (!SOMENTE_LER && acao === "--auto") {
+      AUTO = nome === "on";
+      mkdirSync(dirname(PREFS), { recursive: true });
+      writeFileSync(PREFS, JSON.stringify({ ...lerPrefs(), centralAutomatica: AUTO }, null, 2) + "\n");
+      acoes.push(AUTO ? "Central automática ligada nesta máquina" : "Central automática desligada: nada é movido nem ligado sozinho");
+      if (AUTO) sincronizar(desativada);
+    } else if (!SOMENTE_LER && acao) {
       if (!["--desativar", "--reativar"].includes(acao) || !AIS.includes(ai) || !/^[\w-][\w.-]*$/.test(nome ?? "")) {
         throw new Error("ação, nome ou IA inválida");
       }
@@ -172,7 +184,7 @@ function executar() {
           if (linkDaCentral(join(AI_DIR[ai], nome), join(CENTRAL, nome))) desligar(nome, ai);
         }
       }
-      sincronizar(desativada);
+      if (AUTO) sincronizar(desativada);
     }
 
     const encontrados = varrer(true);
@@ -200,7 +212,7 @@ function executar() {
     const novo = { desativadas, skills };
     const antigo = { desativadas: registro.desativadas ?? {}, skills: registro.skills ?? [] };
     if (!SOMENTE_LER && JSON.stringify(novo) !== JSON.stringify(antigo)) salvar(novo);
-    process.stdout.write(JSON.stringify({ skills: lista, acoes, central: CENTRAL }));
+    process.stdout.write(JSON.stringify({ skills: lista, acoes, central: CENTRAL, automatico: AUTO }));
   } catch (e) {
     desfazer?.();
     throw e;

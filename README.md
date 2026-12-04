@@ -43,6 +43,7 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
 - `herdr/lab-menu/` — painel Laboratório do Alquimista: cria skills e plugins com uma IA conduzindo o ritual (perguntas, melhorias, geração). Guias e roteiro em `template/laboratorio/`.
 - `herdr/register-panels.mjs` — registra Grimório e Laboratório no layout e na barra de abas (idempotente).
+- `herdr/aplicar-patches.mjs` — aplica (idempotente, com backup) as personalizações do layout Traveler: `traveler-agents` (cartão do herói, HP/SP, copia também `statusline.mjs` e `codex-limits.mjs`), `traveler-tabs` (retratos nas abas acompanham o personagem do agente) e `traveler-spaces` (imagem do espaço menor, como um boneco, trocável com um clique, e fonte pixelada). O `install.mjs` chama este script; precisa do git no PATH.
 - `herdr/register-panels.mjs` também **remove o Inbox** do layout traveler (ele falha ao criar a pasta no Windows) e deixa o Salão como painel inicial.
 
 Este repositório não contém tarefas, sessões nem links pessoais.

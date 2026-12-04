@@ -18,7 +18,7 @@ Arquivos:
 - `statusline.mjs` — statusLine do Claude Code que grava os números do cartão.
 - `codex-limits.mjs` — lê limites, modelo e nível do Codex em `~/.codex/sessions`.
 
-Aplicar (na pasta `mods/traveler-agents` do herdr-app, com os arquivos originais):
+Aplicar: `node herdr/aplicar-patches.mjs` (o `install.mjs` já faz isto, inclusive copiar `statusline.mjs` e `codex-limits.mjs`; sem o `codex-limits.mjs` as barras HP/SP do Codex ficam em "—"). À mão, na pasta `mods/traveler-agents` do herdr-app, com os arquivos originais:
 ```
 cp statusline.mjs codex-limits.mjs <herdr-app>/mods/traveler-agents/
 cd <herdr-app>/mods/traveler-agents && patch -p1 < <este-repo>/herdr/traveler-agents/traveler-agents.patch

@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 const home = process.argv[2] ?? join(homedir(), ".config", "herdr-app");
 const PANELS = [
+  { id: "guild", mod: "guild-menu", label: "Salão da Guilda", icon: "mods/traveler-tabs/art/inbox.png" },
   { id: "skills", mod: "skills-menu", label: "Grimório", icon: "mods/traveler-tabs/art/changes.png" },
   { id: "lab", mod: "lab-menu", label: "Laboratório", icon: "mods/traveler-tabs/art/files.png" },
 ];
@@ -54,7 +55,10 @@ const tabsFile = join(home, "mods", "traveler-tabs", "main.js");
 if (existsSync(tabsFile)) {
   let t = readFileSync(tabsFile, "utf8");
   const original = t;
-  let anterior = /\.child\(panelButton\("guild",[^\n]*\)\)(\r?\n)/;
+  // Âncora do primeiro botão da guilda: o do Inbox original (que a guilda substitui) ou, sem ele, o de Changes.
+  let anterior = /\.child\(panelButton\("inbox",[^\n]*\)\)(\r?\n)/.test(t)
+    ? /\.child\(panelButton\("inbox",[^\n]*\)\)(\r?\n)/
+    : /\.when\(enabled\.includes\("changes"\), el => el\.child\(panelButton\("changes",[^\n]*\)\)\)(\r?\n)/;
   for (const p of PANELS) {
     // lista de painéis habilitados
     const linha = t.match(/const enabled = .*;/);

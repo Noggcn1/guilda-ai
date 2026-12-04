@@ -87,6 +87,9 @@ if (herdr) {
   }
   // Registra Grimório e Laboratório no layout e na barra de abas (idempotente).
   execFileSync(process.execPath, [join(AQUI, "herdr", "register-panels.mjs"), herdr], { stdio: "inherit" });
+  // Personalizações do layout Traveler (cartão do herói, retratos nas abas, imagem do espaço): patches idempotentes.
+  try { execFileSync(process.execPath, [join(AQUI, "herdr", "aplicar-patches.mjs"), herdr], { stdio: "inherit" }); }
+  catch (e) { console.log(`Patches do Traveler não aplicados (${String(e.message).split(/\r?\n/)[0]}). Precisa do git no PATH; rode depois: node herdr/aplicar-patches.mjs`); }
 }
 // 3) Liga o Claude e o Codex à guilda em qualquer pasta (linha curta nas instruções globais).
 if (!args.includes("--sem-ligar")) execFileSync(process.execPath, [join(AQUI, "ligar.mjs"), "--base", base], { stdio: "inherit" });

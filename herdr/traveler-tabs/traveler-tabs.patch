@@ -1,0 +1,27 @@
+diff --git a/main.js b/main.js
+index e456b16..5545a60 100644
+--- a/main.js
++++ b/main.js
+@@ -18,12 +18,20 @@ export default class Tabs extends View {
+   init(_props, cx) {
+     this.pressed = null;
+     this.jobs = {};
++    this.loadJobs(cx);
++    // O personagem pode mudar no cartão do agente (jobs.json é reescrito): relê a cada poucos segundos.
++    cx.timer.every(3000, (cx) => this.loadJobs(cx));
++    this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
++  }
++
++  loadJobs(cx) {
+     cx.spawn(async (cx) => {
+       const text = await readTextFile(JOBS_FILE).catch(() => null);
+-      try { const parsed = JSON.parse(text); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) this.jobs = parsed; } catch {}
++      if (text === this.jobsText) return;
++      this.jobsText = text;
++      try { const parsed = JSON.parse(text); this.jobs = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}; } catch { this.jobs = {}; }
+       cx.notify();
+     });
+-    this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
+   }
+ 
+   // The side panel is remembered per space: switching shows that space's choice

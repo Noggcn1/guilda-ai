@@ -36,6 +36,7 @@ const FILTERS = [
   { id: "shared", label: "Compartilhadas" },
   { id: "central", label: "Central" },
   { id: "pending", label: "Pendentes" },
+  { id: "disabled", label: "Desativadas" },
 ];
 
 export default class Grimorio extends View {
@@ -111,21 +112,26 @@ export default class Grimorio extends View {
     });
   }
 
-  matches(s) {
-    const f = this.filter;
+  matchesFilter(s, f) {
+    if (f === "disabled") return s.estado === "desativada";
+    if (s.estado === "desativada") return false;
     if (f === "claude" && s.ai !== "claude") return false;
     if (f === "codex" && s.ai !== "codex") return false;
     if (f === "plugin" && s.origem !== "plugin") return false;
     if (f === "shared" && !s.shared) return false;
     if (f === "central" && !s.central) return false;
     if (f === "pending" && !s.pendente) return false;
+    return true;
+  }
+
+  matches(s) {
+    if (!this.matchesFilter(s, this.filter)) return false;
     const q = this.search.value().trim().toLowerCase();
     return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.plugin.toLowerCase().includes(q);
   }
 
   count(id) {
-    const keep = { all: () => true, claude: (s) => s.ai === "claude", codex: (s) => s.ai === "codex", plugin: (s) => s.origem === "plugin", shared: (s) => s.shared, central: (s) => s.central, pending: (s) => Boolean(s.pendente) };
-    return this.skills.filter(keep[id]).length;
+    return this.skills.filter((s) => this.matchesFilter(s, id)).length;
   }
 
   // Etiqueta; com { id, tip, onClick } vira botão e/ou ganha dica ao passar o mouse.

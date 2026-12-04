@@ -46,11 +46,17 @@ if (herdr) {
   for (const mod of ["guild-menu", "skills-menu", "lab-menu"]) {
     const destino = join(herdr, "mods", mod);
     mkdirSync(destino, { recursive: true });
-    for (const f of readdirSync(join(AQUI, "herdr", mod))) {
-      let t = readFileSync(join(AQUI, "herdr", mod, f), "utf8");
-      t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
-      writeFileSync(join(destino, f), t);
-    }
+    // Copia também subpastas (por exemplo art/, com as peças do fundo do salão).
+    const copiar = (de, para) => {
+      mkdirSync(para, { recursive: true });
+      for (const e of readdirSync(de, { withFileTypes: true })) {
+        if (e.isDirectory()) { copiar(join(de, e.name), join(para, e.name)); continue; }
+        let t = readFileSync(join(de, e.name), "utf8");
+        t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
+        writeFileSync(join(para, e.name), t);
+      }
+    };
+    copiar(join(AQUI, "herdr", mod), destino);
     console.log(`Painel ${mod} instalado em: ${destino} (reinicie o HERDR)`);
   }
   // Registra Grimório e Laboratório no layout e na barra de abas (idempotente).

@@ -211,7 +211,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +277,224 @@
+@@ -180,56 +277,230 @@
      return out;
    }
  
@@ -388,15 +388,14 @@
 -          // Session name (set with /rename) under the tab name; takes no row when unset.
 -          .when(Boolean(cache?.name), (el) =>
 -            el.child(div().w_full().min_w(0).truncate().text_size(11).text_color(t.dim).child(cache.name)),
-+              .child(div().id(`book-${a.address}`).flex_none().text_size(14).cursor_pointer().tooltip("Guia de modelos: qual usar por dificuldade")
-+                .opacity(this.guideFor === a.address ? 1 : 0.75).hover((s) => s.opacity(1))
-+                .on_click((_e, cx) => { cx.stop_propagation(); this.guideFor = this.guideFor === a.address ? null : a.address; cx.notify(); })
++              .child(div().id(`book-${a.address}`).flex_none().text_size(14).cursor_pointer().tooltip(`Guia de modelos do ${a.app === "codex" ? "Codex" : "Claude"}`)
++                .opacity(0.8).hover((s) => s.opacity(1))
++                .on_click((_e, cx) => { cx.stop_propagation(); const app = a.app; globalThis.window.open_dialog(() => this.guide(app), { escape_dismissable: true, backdrop_dismissable: true }); })
 +                .child("📖"))
 +              .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(a.tab_name || a.address))
 +              .child(div().flex_none().text_size(11).text_color(state.color).child(state.text)),
            )
 +          .when(this.jobPick === a.address, (el) => el.child(this.jobPicker(a, t)))
-+          .when(this.guideFor === a.address, (el) => el.child(this.guide(t)))
            // Program tag: gold for Claude, purple for builders (orange means blocked).
 -          // Claude: model on the tag row. Builders: model on its own row, so long names fit.
 -          .when(Boolean(label), (el) => el.child(tag(label, label.builder ? null : model, t)))
@@ -430,30 +429,37 @@
  
 +  // Guia rápido: qual modelo e nível usar (o mesmo da tabela "Dificuldade → modelo e fluxo" da guilda).
 +  // Fica acima dos personagens e pode ser recolhido (lembrado entre aberturas).
-+  guide(t) {
-+    const open = true;
-+    const cell = (w, text, color) => div().flex_none().w(w).truncate().text_size(12).text_color(color).child(text);
-+    const row = (cor, estrelas, quando, claude, codex) => h_flex().w_full().gap(4).items_center().pl(5).border_l(3).border_color(cor)
-+      .tooltip(quando)
-+      .child(cell(54, estrelas, "#f2c14e"))
-+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.accent).child(claude))
-+      .child(cell(52, codex, "#b39ddb"));
-+    const head = h_flex().id("guia-head").w_full().gap(6).items_center().cursor_pointer()
-+      .tooltip("Fechar o guia")
-+      .on_click((_e, cx) => { cx.stop_propagation(); this.guideFor = null; cx.notify(); })
-+      .child(div().flex_none().text_size(12).text_color(t.dim).child(open ? "▾" : "▸"))
-+      .child(div().flex_1().text_size(13).text_color(t.foreground).child("📜 Guia de modelos"))
-+      .when(open, (el) => el.child(cell(52, "Codex", t.dim)))
-+      .when(!open, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("★ leve → ★★★★ forte")));
-+    return v_flex().id("guia").w_full().flex_none().gap(3).px(8).py(5).border(1).border_color(t.border)
-+      .bg(`${t.surface}cc`).font_family(PICK_FONT)
-+      .child(head)
-+      .when(open, (el) => el
-+        .child(row("#7bc67b", "★", "Trivial: texto, ajuste pequeno", "Haiku · low", "low"))
-+        .child(row("#7bc67b", "★★", "Simples: poucos arquivos", "Sonnet · low", "low"))
-+        .child(row("#f2c14e", "★★★", "Média: feature comum", "Sonnet · medium", "medium"))
-+        .child(row("#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "Opus · high", "high"))
-+        .child(div().text_size(11).text_color(t.dim).child("menos token: Haiku < Sonnet < Opus · low < high")));
++  // Guia de modelos da IA do personagem (Claude ou Codex), aberto numa janela modal pelo 📖.
++  guide(app) {
++    const t = theme();
++    const codex = app === "codex";
++    const cor = codex ? "#b39ddb" : t.accent;
++    const linhas = codex
++      ? [["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "low"],
++         ["#7bc67b", "★★", "Simples: poucos arquivos", "low"],
++         ["#f2c14e", "★★★", "Média: feature comum", "medium"],
++         ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "high"]]
++      : [["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "Haiku · low"],
++         ["#7bc67b", "★★", "Simples: poucos arquivos", "Sonnet · low"],
++         ["#f2c14e", "★★★", "Média: feature comum", "Sonnet · medium"],
++         ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "Opus · high"]];
++    const row = ([borda, estrelas, quando, uso]) => v_flex().w_full().gap(2).pl(8).py(4).border_l(3).border_color(borda)
++      .child(h_flex().gap(8).items_center()
++        .child(div().flex_none().w(64).text_size(14).text_color("#f2c14e").child(estrelas))
++        .child(div().flex_1().text_size(14).font_semibold().text_color(cor).child(uso)))
++      .child(div().text_size(12).text_color(t.dim).child(quando));
++    return v_flex().w(380).gap(8).p(16).bg(t.surface).border(1).border_color(t.border).rounded(6).font_family(PICK_FONT)
++      .text_color(t.foreground)
++      .child(h_flex().w_full().items_center().gap(8)
++        .child(div().flex_1().text_size(16).font_semibold().child(`📖 Guia de modelos · ${codex ? "Codex" : "Claude"}`))
++        .child(div().id("guia-fechar").flex_none().px(8).py(2).cursor_pointer().text_size(14).text_color(t.dim)
++          .hover((st) => st.text_color(t.foreground)).tooltip("Fechar (Esc)")
++          .on_click(() => globalThis.window.close_dialog()).child("✕")))
++      .children(linhas.map(row))
++      .child(div().pt(4).text_size(12).text_color(t.dim).child(codex
++        ? "Menos token: low < medium < high < xhigh. Troque no seletor do cartão (reabre o Codex)."
++        : "Menos token: Haiku < Sonnet < Opus · low < medium < high. Troque no seletor do cartão."))
++      .child(div().text_size(12).text_color(t.dim).child("Abas de missão já abrem no nível certo (🔒)."));
 +  }
 +
    render(cx) {

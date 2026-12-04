@@ -15,6 +15,8 @@ A guilda funciona com as IAs de linha de comando que você já usa; nenhuma é o
 
 Cada uma pede login na primeira vez. Outras IAs que leiam um `AGENTS.md` também servem: basta abri-las na pasta da base. Confira os comandos na documentação oficial de cada ferramenta, porque podem mudar. Só o Claude e o Codex são ligados automaticamente pelo `ligar.mjs`; nas demais, peça para ler `AGENTS.md` da base.
 
+> **Abrir o HERDR:** abra pelo menu Iniciar, não de dentro de uma sessão do Claude/Codex. O instalador já abre com o ambiente limpo; se o HERDR herdar `CLAUDE_CODE_CHILD_SESSION`, o Claude dentro dele não aparece como agente ("No agents"). Se acontecer, feche o HERDR e abra de novo pelo menu Iniciar.
+
 ## Uso
 
 ```
@@ -41,5 +43,6 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
 - `herdr/lab-menu/` — painel Laboratório do Alquimista: cria skills e plugins com uma IA conduzindo o ritual (perguntas, melhorias, geração). Guias e roteiro em `template/laboratorio/`.
 - `herdr/register-panels.mjs` — registra Grimório e Laboratório no layout e na barra de abas (idempotente).
+- `herdr/register-panels.mjs` também **remove o Inbox** do layout traveler (ele falha ao criar a pasta no Windows) e deixa o Salão como painel inicial.
 
 Este repositório não contém tarefas, sessões nem links pessoais.

@@ -17,6 +17,8 @@ const PANELS = [
 const bakDir = join(home, "backups-guilda");
 const backup = (file, nome) => { mkdirSync(bakDir, { recursive: true }); copyFileSync(file, join(bakDir, `${nome}.bak-${Date.now()}`)); };
 
+const ehInbox = (c) => /inbox/i.test(String(c?.id ?? "")) || /inbox/i.test(String(c?.content?.mod ?? ""));
+
 // 1) layout
 const layoutFile = join(home, "layouts", "traveler.json");
 if (existsSync(layoutFile)) {
@@ -32,12 +34,17 @@ if (existsSync(layoutFile)) {
   if (!body) console.log("layout traveler: pilha 'panel-body' não encontrada; nada feito.");
   else {
     const novos = PANELS.filter((p) => !body.children.some((c) => c.id === p.id));
-    if (!novos.length) console.log("layout traveler: painéis já registrados.");
+    // A guilda não usa o Inbox do HERDR (ele falha ao criar a pasta no Windows): tira da pilha.
+    const temInbox = body.children.some(ehInbox);
+    const ativoInbox = typeof body.active === "string" && body.active.toLowerCase().includes("inbox");
+    if (!novos.length && !temInbox && !ativoInbox) console.log("layout traveler: painéis já registrados.");
     else {
       backup(layoutFile, "traveler.json");
+      body.children = body.children.filter((c) => !ehInbox(c));
       for (const p of novos) body.children.push({ id: p.id, type: "block", content: { mod: p.mod } });
+      if (ativoInbox || !body.children.some((c) => c.id === body.active)) body.active = body.children.find((c) => c.id === "guild")?.id ?? body.children[0]?.id;
       writeFileSync(layoutFile, JSON.stringify(layout, null, 2).replace(/\n/g, eol) + eol);
-      console.log(`layout traveler: acrescentado(s) ${novos.map((p) => p.id).join(", ")}.`);
+      console.log(`layout traveler: ${novos.length ? `acrescentado(s) ${novos.map((p) => p.id).join(", ")}; ` : ""}${temInbox ? "Inbox removido." : "ok."}`);
     }
   }
 } else console.log("layout traveler não encontrado; pulei o layout.");
@@ -59,6 +66,9 @@ if (existsSync(tabsFile)) {
     }
     anterior = new RegExp(`\\.child\\(panelButton\\("${p.id}",[^\\n]*\\)\\)(\\r?\\n)`);
   }
+  // Tira o botão e o item "inbox" da lista de painéis habilitados.
+  t = t.replace(/^[^\n]*panelButton\("inbox"[^\n]*\r?\n/gm, "");
+  t = t.replace(/const enabled = [^\n]*/, (l) => l.replace(/"inbox",\s*/g, "").replace(/,\s*"inbox"/g, ""));
   if (t !== original) { backup(tabsFile, "traveler-tabs-main.js"); writeFileSync(tabsFile, t); console.log("traveler-tabs: botões acrescentados."); }
   else console.log("traveler-tabs: botões já registrados.");
 } else console.log("traveler-tabs não encontrado; pulei os botões.");

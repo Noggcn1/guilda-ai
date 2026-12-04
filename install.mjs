@@ -14,6 +14,9 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
 const rl = createInterface({ input: process.stdin, output: process.stdout });
+// O HERDR aberto daqui herdaria as variáveis da sessão da IA (CLAUDE_CODE_*, CODEX_*): o Claude dentro dele
+// acharia que é uma sessão filha (sem transcrição, sem aparecer como agente). Abre com o ambiente limpo.
+const envLimpo = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK|CODEX_)/i.test(k)));
 const ask = async (q, def) => ((await rl.question(`${q} [${def}]: `)).trim() || def);
 
 const base = resolve(flag("--base") ?? await ask("Onde ficará a base da guilda (tarefas, regras, contexto)?", join(homedir(), "Guilda AI")));
@@ -34,7 +37,7 @@ if (!semHerdr) {
         console.log("HERDR instalado. Abrindo para ele criar a pasta de configuração e o layout traveler...");
         try {
           const exe = win ? join(process.env.LOCALAPPDATA ?? "", "Programs", "herdr-app", "herdr-app.exe") : "herdr-app";
-          spawn(exe, [], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+          spawn(exe, [], { detached: true, stdio: "ignore", env: envLimpo() }).on("error", () => {}).unref();
         } catch {}
         for (let i = 0; i < 45 && !temLayout(padrao); i++) await new Promise((ok) => setTimeout(ok, 1000));
       } catch (e) { console.log(`Não consegui instalar o HERDR automaticamente (${e.message}). Instale por https://github.com/herdrdev/herdr-app e rode este instalador de novo.`); }

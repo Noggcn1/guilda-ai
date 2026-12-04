@@ -543,7 +543,7 @@ export default class Salao extends View {
     const live = this.missionTab(task) !== null;
     const stars = task.dificuldade ? "★".repeat(task.dificuldade) : "";
     const head = h_flex().id(`row-${task.file}`).flex_none().mx(10).h(32).px(8).gap(8).items_center().cursor_pointer()
-      .border_l(4).border_color(form.bright).bg(open ? `${t.accent}22` : `${t.background}cc`).hover((el) => el.bg(t.hover))
+      .border_l(4).border_color(form.bright).bg(open ? `${t.accent}22` : `${t.background}cc`).hover((el) => el.bg("#000000cc"))
       .tooltip(open ? "Recolher" : "Ver detalhes e threads")
       .on_click((_e, cx) => this.toggleExpand(task.file, cx))
       .child(div().flex_none().w(12).text_size(12).text_color(t.dim).child(open ? "▾" : "▸"))
@@ -571,7 +571,7 @@ export default class Salao extends View {
   tree(task, t, live) {
     const lista = task.lista ?? [];
     const node = (id, branch, kids, tip, onClick) => h_flex().id(id).flex_none().h(28).pl(4).pr(8).gap(6).items_center().rounded(3)
-      .cursor_pointer().hover((el) => el.bg(t.hover)).tooltip(tip)
+      .cursor_pointer().hover((el) => el.bg("#000000cc")).tooltip(tip)
       .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
       .child(div().flex_none().w(22).text_size(13).text_color(t.dim).child(branch))
       .children(kids);
@@ -682,15 +682,15 @@ export default class Salao extends View {
         .child(div().flex_1().text_size(18).text_color(t.accent).child(this.view === "docs" ? "📜 Documentos" : "⚔ Salão da Guilda"))
         .child(div().id("board-docs").flex_none().px(5).rounded(3).text_size(16).text_color(this.view === "docs" ? t.accent : t.dim)
           .tooltip(this.view === "docs" ? "Voltar ao quadro de missões" : "Documentos gerados pelas IAs, por missão")
-          .hover((el) => el.bg(t.hover).text_color(t.foreground))
+          .hover((el) => el.bg("#000000cc").text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.toggleDocs(cx); }).child("📜"))
         .child(div().id("board-all").flex_none().px(5).rounded(3).text_size(15).text_color(t.dim)
           .tooltip(this.tudoAberto() ? (this.view === "docs" ? "Recolher todas as missões dos documentos" : "Ocultar todas as missões") : (this.view === "docs" ? "Expandir todas as missões dos documentos" : "Mostrar todas as missões"))
-          .hover((el) => el.bg(t.hover).text_color(t.foreground))
+          .hover((el) => el.bg("#000000cc").text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.toggleAll(cx); })
           .child(this.tudoAberto() ? "⊞" : "⊟"))
         .child(div().id("board-folder").flex_none().px(5).rounded(3).text_size(16).text_color(t.dim).tooltip(`Abrir a pasta da guilda (${GUILDA})`)
-          .hover((el) => el.bg(t.hover).text_color(t.foreground))
+          .hover((el) => el.bg("#000000cc").text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.openPath(GUILDA); }).child("📂")))
       .child(v_flex().flex_1().min_h(0).py(4).gap(1).overflow_y_scrollbar().mode("always").children(body));
   }

@@ -89,15 +89,43 @@ Regras do quadro:
 9. Mantenha o Próximo passo atualizado a cada passo relevante, e sempre ao pausar, trocar de agente ou devolver a tarefa para `pendentes/`.
 10. Se outra IA está com a mesma tarefa em andamento (campo `agente` diferente e `atualizada` de hoje), pergunte à pessoa antes de seguir.
 
+## Dificuldade → modelo e fluxo
+
+Tarefa simples não precisa do modelo mais caro. O botão **⚔ Herói** do painel já abre a IA no
+nível certo pela dificuldade; quem abrir a IA à mão segue a mesma tabela.
+
+| Dificuldade | Claude | Codex | Fluxo |
+|---|---|---|---|
+| 1 (trivial) | Haiku · esforço baixo | esforço baixo | Leve: sem auditoria prévia, sem revisão separada, sem diagrama |
+| 2 (simples) | Sonnet · esforço baixo | esforço baixo | Leve; testes/validação se houver código |
+| 3 (média) | Sonnet · esforço médio | esforço médio | Completo; diagrama só se a pessoa pedir |
+| 4–5 (difícil, arriscada) | Opus · esforço alto | esforço alto | Completo, com auditoria aprofundada |
+
+- Tarefa sem `dificuldade`: estime antes de começar (quantos arquivos; envolve autenticação,
+  segurança, pagamento ou contrato de API?) e preencha o campo.
+- **Modelo fraco demais para a tarefa:** antes de implementar, pare, registre no Andamento e peça
+  à pessoa para trocar (Claude: `/model` e `/effort`; Codex: `/model`).
+- **Escalar:** duas validações falhando seguidas, ou causa raiz não encontrada → pare, registre e
+  sugira o modelo mais forte.
+- **Voltar:** feita a parte difícil, validação e registro podem seguir no modelo leve.
+
 ## Sessões e compartilhamento de contexto
 
 - Ao terminar uma sessão de trabalho relevante, escreva um resumo curto em
   `sessoes/<agente>/AAAA-MM-DD-assunto.md`: o que foi feito, decisões, o que ficou pendente
   e quais tarefas foram tocadas.
-- Antes de começar algo, leia os resumos recentes de **todas** as IAs em `sessoes/` e as
-  tarefas em andamento, para não repetir nem atropelar o trabalho de outra IA.
+- Antes de começar algo, **liste** os resumos de sessão dos últimos 2 dias de todas as IAs e abra
+  só os que citam a tarefa, o projeto ou os mesmos arquivos. Leia as tarefas de `em-andamento/`
+  do mesmo projeto, para não repetir nem atropelar o trabalho de outra IA.
 - Decisões que valem para todos vão para `contexto/decisoes.md`, com data e motivo.
 - Nunca grave segredos (senhas, tokens, chaves) em nenhum arquivo desta pasta.
+
+## Economia de tokens
+
+- Índices de docs: uma linha curta por doc; o histórico fica dentro do doc.
+- Doc com mais de 30 KB: busque a seção (`rg`/`grep`) em vez de ler inteiro.
+- Andamento, Próximo passo e resumos: curtos, só fatos (o que, onde, decisão, pendência).
+- Uma sessão por tarefa; assunto novo → `/clear` (Claude) ou sessão nova.
 
 ## Regras de negócio
 

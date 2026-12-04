@@ -1,8 +1,8 @@
 diff --git a/main.js b/main.js
-index 424e372..f992bc4 100644
+index 424e372..71e3a8f 100644
 --- a/main.js
 +++ b/main.js
-@@ -5,14 +5,20 @@
+@@ -5,14 +5,21 @@
  
  import { View, div, svg, image } from "gpui-kit";
  import { v_flex, h_flex } from "gpui-base";
@@ -14,7 +14,8 @@ index 424e372..f992bc4 100644
  // 有設定就照設定；沒設定的依名稱固定配一種，重新排序也不會換。
 +// A imagem do espaço pode ser um lugar ou um personagem (retrato do cartão do agente), como um boneco.
 +const HEROES = ["apothecary", "cleric", "dancer", "hunter", "merchant", "scholar", "thief", "warrior"];
-+const OPTIONS = [...PLACES, ...HEROES];
++// Personagens primeiro: um clique em um lugar já leva ao primeiro personagem; os lugares vêm depois dos personagens.
++const OPTIONS = [...HEROES, ...PLACES];
 +const AVATAR = 48; // quadrado menor que o antigo (72)
 +const choiceFor = (name, places) =>
 +  OPTIONS.includes(places[name]) ? places[name] : PLACES[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % PLACES.length];
@@ -26,7 +27,7 @@ index 424e372..f992bc4 100644
  };
  
  function find(node, id) {
-@@ -40,7 +46,7 @@ function keysOf(s, ps) {
+@@ -40,7 +47,7 @@ function keysOf(s, ps) {
    if (!dirs.size && s.folder) dirs.add(s.folder);
    return [...dirs].map((d) => JSON.stringify([s.machine ?? null, d]));
  }
@@ -35,13 +36,14 @@ index 424e372..f992bc4 100644
  const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
  const base = (path) => path.replace(/\/+$/, "").split("/").pop();
  // Changes made outside Herdr (an editor's save, a commit in another app): looked
-@@ -222,6 +228,16 @@ export default class Spaces extends View {
+@@ -222,6 +229,17 @@ export default class Spaces extends View {
      });
    }
  
 +  // Troca a imagem do espaço para a próxima opção (lugares e personagens) e guarda em places.json.
 +  nextImage(name, cx) {
-+    const atual = OPTIONS.indexOf(choiceFor(name, this.places));
++    // Sem escolha guardada (o lugar é só o sorteado pelo nome), o primeiro clique vai para o primeiro personagem.
++    const atual = OPTIONS.includes(this.places[name]) ? OPTIONS.indexOf(this.places[name]) : -1;
 +    this.places = { ...this.places, [name]: OPTIONS[(atual + 1) % OPTIONS.length] };
 +    cx.notify();
 +    const text = JSON.stringify(this.places, null, 2);
@@ -52,7 +54,7 @@ index 424e372..f992bc4 100644
    menu(w) {
      // A popup is as tall as its items; height is only the most.
      openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
-@@ -375,7 +391,10 @@ export default class Spaces extends View {
+@@ -375,7 +393,10 @@ export default class Spaces extends View {
            .gap(9)
            .items_center()
            .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
@@ -64,7 +66,7 @@ index 424e372..f992bc4 100644
            .child(v_flex().flex_1().min_w(0).gap(1)
              .child(h_flex().gap(9).items_center()
                .child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
-@@ -413,7 +432,7 @@ export default class Spaces extends View {
+@@ -413,7 +434,7 @@ export default class Spaces extends View {
        changed = true;
      }
      if (changed) setShared("space.colors", kept);

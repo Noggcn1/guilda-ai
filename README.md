@@ -3,6 +3,18 @@
 Skill + modelo da **Guilda AI**: uma pasta de tarefas, regras e contexto compartilhada entre
 IAs (Claude, Codex e outras), com o painel visual **Salão da Guilda** do HERDR (quadro de missões, fundo temático, fonte do terminal).
 
+## Pré-requisitos: instalar as IAs
+
+A guilda funciona com as IAs de linha de comando que você já usa; nenhuma é obrigatória e o instalador não instala nenhuma por conta própria. Precisa de [Node.js](https://nodejs.org) (LTS) e [Git](https://git-scm.com). Para instalar:
+
+| IA | Instalar | Iniciar |
+| --- | --- | --- |
+| Claude Code | Windows (PowerShell): `irm https://claude.ai/install.ps1 \| iex` · macOS/Linux: `curl -fsSL https://claude.ai/install.sh \| bash` · ou `npm install -g @anthropic-ai/claude-code` | `claude` |
+| Codex (OpenAI) | `npm install -g @openai/codex` | `codex` |
+| Gemini CLI (Google) | `npm install -g @google/gemini-cli` | `gemini` |
+
+Cada uma pede login na primeira vez. Outras IAs que leiam um `AGENTS.md` também servem: basta abri-las na pasta da base. Confira os comandos na documentação oficial de cada ferramenta, porque podem mudar. Só o Claude e o Codex são ligados automaticamente pelo `ligar.mjs`; nas demais, peça para ler `AGENTS.md` da base.
+
 ## Uso
 
 ```

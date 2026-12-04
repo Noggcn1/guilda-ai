@@ -41,6 +41,17 @@ const KINDS = [
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 
+// Abre a IA no nível certo pela dificuldade da missão (tabela "Dificuldade → modelo e fluxo" do AGENTS.md):
+// tarefa simples usa modelo leve e menos esforço, gastando menos tokens. Sem dificuldade, usa o padrão da IA.
+function heroArgv(agent, task, prompt) {
+  const d = task?.dificuldade || 0;
+  if (!d) return [agent, prompt];
+  const effort = d <= 2 ? "low" : d === 3 ? "medium" : "high";
+  if (agent === "claude") return ["claude", "--model", d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", "--effort", effort, prompt];
+  if (agent === "codex") return ["codex", "-c", `model_reasoning_effort="${effort}"`, prompt];
+  return [agent, prompt];
+}
+
 export default class Salao extends View {
   init(_props, cx) {
     this.loading = true;
@@ -133,7 +144,7 @@ export default class Salao extends View {
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon com várias threads: abra uma NOVA thread, acrescentando em "## Threads" uma linha "- AAAA-MM-DD (${agent}): foco da thread", e trabalhe só nesse foco.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: tabName(task) });
+    run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: tabName(task) });
   }
 
   // Reabrir: se já existe uma IA aberta com esta missão, só volta o cartão para a campanha e
@@ -157,7 +168,7 @@ export default class Salao extends View {
         await this.board_(["move", task.file, "em-andamento"]);
         await this.loadBoard();
         const prompt = `A missão tarefas/em-andamento/${task.file} foi reaberta porque ainda precisa de ajustes. Leia o AGENTS.md e o arquivo da missão (Contexto, Andamento e Resultado), pergunte o que precisa mudar, registre o andamento (data e agente) e atualize o Resultado ao concluir.`;
-        run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: tabName(task) });
+        run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: tabName(task) });
       } catch (e) { notify({ title: "Não consegui reabrir a missão", body: String(e.message ?? e), level: "error" }); }
       cx.notify();
     });
@@ -167,7 +178,7 @@ export default class Salao extends View {
   map(task, agent) {
     this.delegating = null;
     const prompt = `Vamos mapear a missão tarefas/${task.status}/${task.file} ANTES de começar. Leia o AGENTS.md, regras/, contexto/decisoes.md e os resumos recentes em sessoes/, depois o arquivo da missão. Faça perguntas para entender o cenário e junte contexto comigo. Não execute a missão, não mova o arquivo e não preencha o agente: ela continua em pendentes. Ao final, registre o que ficou combinado numa seção "## Contexto" do arquivo (ajustando Objetivo e Critérios de pronto se preciso) e uma linha em Andamento.`;
-    run("tab.new", { folder: GUILDA, argv: [agent, prompt], name: ("Mapa: " + task.titulo).slice(0, 24) });
+    run("tab.new", { folder: GUILDA, argv: heroArgv(agent, task, prompt), name: ("Mapa: " + task.titulo).slice(0, 24) });
   }
 
   // Abre o arquivo da missão (ou a pasta) no programa padrão do sistema.

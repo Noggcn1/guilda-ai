@@ -88,7 +88,7 @@
      .gap(6)
      .items_center()
      .child(
-@@ -67,15 +85,34 @@
+@@ -67,15 +85,41 @@
          .px(5)
          .border(1)
          .border_color(color)
@@ -119,13 +119,20 @@
 +  return !d ? "padrão" : d <= 2 ? "low" : d === 3 ? "medium" : "high";
 +}
 +
++// 30853 → "30,9 mil"; 1250000 → "1,25 mi".
++function fmtTokens(n) {
++  if (n < 1000) return String(n);
++  if (n < 1e6) return `${(n / 1000).toFixed(1).replace(".", ",")} mil`;
++  return `${(n / 1e6).toFixed(2).replace(".", ",")} mi`;
++}
++
  function modelLine(model, t) {
 -  return div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(model);
 +  return div().flex_1().min_w(0).truncate().font_family(PICK_FONT).text_size(13).text_color(t.foreground).child(model);
  }
  
  export default class Traveler extends View {
-@@ -86,18 +123,70 @@
+@@ -86,18 +130,70 @@
      this.started = Date.now();
      this.nextFrame = null;
      this.seen = new Set();
@@ -196,7 +203,7 @@
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -126,6 +215,23 @@
+@@ -126,6 +222,23 @@
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -220,7 +227,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +286,197 @@
+@@ -180,56 +293,202 @@
      return out;
    }
  
@@ -342,6 +349,7 @@
 +    // Janela que já renovou conta como cheia até o Claude mandar o número novo.
 +    const hpVal = a.app !== "codex" && cache && cache.hpReset && now >= cache.hpReset ? 100 : cache?.hp ?? null;
 +    const spVal = a.app !== "codex" && cache && cache.spReset && now >= cache.spReset ? 100 : cache?.sp ?? null;
++    const tokens = isClaude(a) ? own?.tokens ?? null : a.app === "codex" ? this.codexAcct?.tokens ?? null : null;
 +    const hp = gauge(hpVal, cache ? cache.updatedAt : null, now);
 +    const sp = gauge(spVal, cache ? cache.updatedAt : null, now);
 +    const exhausted = hpVal === 0 || spVal === 0;
@@ -432,7 +440,11 @@
 +          .when((isClaude(a) || a.app === "codex") && !mission && this.picking === a.address, (el) => el.child(this.chooser(a, cache, t)))
 +          .when(Boolean(label?.builder) && a.app !== "codex" && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))
 +          // OpenCode não tem fonte de HP/SP (sem barras vazias); o Codex tem, via codex-limits.mjs.
-+          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip))),
++          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip)))
++          // Rodapé: total de tokens da sessão (Claude: desta aba; Codex: da sessão mais recente dele).
++          .when(tokens !== null, (el) => el.child(div().id(`tok-${a.address}`).w_full().text_size(12).text_color(t.dim).font_family(PICK_FONT)
++            .tooltip(a.app === "codex" ? "Tokens usados na sessão mais recente do Codex (entrada + saída)" : "Tokens usados nesta sessão (entrada + saída)")
++            .child(`🪙 ${fmtTokens(tokens)} tokens`))),
        );
    }
  
@@ -443,7 +455,7 @@
      const list = agents();
 --- a/lib.js
 +++ b/lib.js
-@@ -186,8 +186,12 @@
+@@ -186,11 +186,16 @@
    if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
    return {
      updatedAt,
@@ -458,7 +470,11 @@
      name: cleanName(data.sessionName),
      model: cleanModel(data.model),
      effort: cleanModel(data.effort),
-@@ -204,6 +208,21 @@
++    tokens: typeof data.tokens === "number" && Number.isFinite(data.tokens) && data.tokens >= 0 ? data.tokens : null,
+   };
+ }
+ 
+@@ -204,6 +209,21 @@
  
  // 一條 HP/SP 條要畫的東西：沒有數字（或沒有時間戳）就顯示「—」且不填色；
  // 過舊只加標記，數字照實顯示，不改寫成別的值。

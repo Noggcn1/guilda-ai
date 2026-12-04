@@ -14,6 +14,12 @@ const text = (v, max) => {
 const pct = (v) => (typeof v === "number" && v >= 0 && v <= 100 ? v : null);
 const epoch = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : null);
 
+function tokensOf(cw) {
+  const n = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+  const i = n(cw?.total_input_tokens), o = n(cw?.total_output_tokens);
+  return i === null && o === null ? null : Math.round((i ?? 0) + (o ?? 0));
+}
+
 function main() {
   const id = process.env.HC_TERMINAL_ID ?? "";
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return;
@@ -42,6 +48,8 @@ function main() {
     sessionId: typeof raw?.session_id === "string" && /^[0-9a-f-]{36}$/i.test(raw.session_id) ? raw.session_id : null,
     model: text(raw?.model?.display_name, 40),
     effort: text(raw?.effort?.level, 40),
+    // Total de tokens desta sessão (entrada + saída), para o rodapé do cartão.
+    tokens: tokensOf(raw?.context_window),
   };
 
   const dir = process.env.TRAVELER_CACHE_DIR

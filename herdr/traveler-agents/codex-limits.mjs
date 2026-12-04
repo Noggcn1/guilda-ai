@@ -72,7 +72,15 @@ for (const f of files.slice(0, 5)) {
     const p = o?.payload ?? {};
     const at = Date.parse(o.timestamp) || f.m;
     const effort = p.effort ?? p.reasoning_effort ?? p.model_reasoning_effort ?? null;
-    if (!atual || at > atual.at) atual = { at, model: typeof p.model === "string" ? p.model : null, effort: typeof effort === "string" ? effort : null };
+    if (!atual || at > atual.at) {
+      // Total de tokens desta sessão: o último token_count do mesmo arquivo.
+      let tokens = null;
+      for (let k = lines.length - 1; k >= 0 && tokens === null; k--) {
+        if (!lines[k].includes('"token_count"')) continue;
+        try { const v = JSON.parse(lines[k])?.payload?.info?.total_token_usage?.total_tokens; if (typeof v === "number") tokens = v; } catch {}
+      }
+      atual = { at, model: typeof p.model === "string" ? p.model : null, effort: typeof effort === "string" ? effort : null, tokens };
+    }
     break;
   }
 }
@@ -81,6 +89,6 @@ try {
   const cache = JSON.parse(readFileSync(join(homedir(), ".codex", "models_cache.json"), "utf8"));
   models = (cache.models ?? []).filter((m) => m.visibility === "list" && typeof m.slug === "string").map((m) => m.slug);
 } catch {}
-if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, models });
-else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, models };
+if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, models });
+else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, tokens: atual.tokens, models };
 process.stdout.write(JSON.stringify(result));

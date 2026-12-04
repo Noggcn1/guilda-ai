@@ -34,10 +34,12 @@ const files = [];
 walk(ROOT, files);
 files.sort((a, b) => b.m - a.m);
 
+// O Codex mexe na data de arquivos de sessões antigas, então a data do arquivo não diz qual tem o
+// limite mais novo: lê o último rate_limits de cada sessão recente e fica com o de horário mais novo.
 let result = null;
-for (const f of files.slice(0, 6)) {
+for (const f of files.slice(0, 20)) {
   const lines = tail(f.p, f.s, 2_000_000).split("\n");
-  for (let i = lines.length - 1; i >= 0 && !result; i--) {
+  for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (!line.includes('"rate_limits"') || !line.includes('"primary"')) continue;
     let o;
@@ -45,15 +47,18 @@ for (const f of files.slice(0, 6)) {
     const rl = o?.payload?.rate_limits ?? o?.rate_limits;
     if (!rl?.primary && !rl?.secondary) continue;
     const at = Date.parse(o.timestamp);
-    const used = (w) => (w && typeof w.used_percent === "number" ? 100 - w.used_percent : null);
-    result = {
-      updatedAt: Number.isFinite(at) ? Math.floor(at / 1000) : Math.floor(f.m / 1000),
-      hp: pct(used(rl.secondary)),
-      sp: pct(used(rl.primary)),
-      hpReset: rl.secondary?.resets_at ?? null,
-      spReset: rl.primary?.resets_at ?? null,
-    };
+    const updatedAt = Number.isFinite(at) ? Math.floor(at / 1000) : Math.floor(f.m / 1000);
+    if (!result || updatedAt > result.updatedAt) {
+      const used = (w) => (w && typeof w.used_percent === "number" ? 100 - w.used_percent : null);
+      result = {
+        updatedAt,
+        hp: pct(used(rl.secondary)),
+        sp: pct(used(rl.primary)),
+        hpReset: rl.secondary?.resets_at ?? null,
+        spReset: rl.primary?.resets_at ?? null,
+      };
+    }
+    break; // só o último de cada arquivo
   }
-  if (result) break;
 }
 process.stdout.write(JSON.stringify(result));

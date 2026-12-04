@@ -39,7 +39,7 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `adopt.mjs` — adota um projeto (ficha na guilda + README/AGENTS.md no projeto).
 - `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
 - `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.
-- `herdr/guild-menu/` — mod do HERDR com o quadro visual.
+- `herdr/guild-menu/` — mod do HERDR com o quadro visual. Tem o botão **📜 Documentos**: lista os arquivos que as IAs geram (`documentos/<missão>/`), agrupados pela missão que mandou construir, e abre ao clique.
 - `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
 - `herdr/lab-menu/` — painel Laboratório do Alquimista: cria skills e plugins com uma IA conduzindo o ritual (perguntas, melhorias, geração). Guias e roteiro em `template/laboratorio/`.
 - `herdr/register-panels.mjs` — registra Grimório e Laboratório no layout e na barra de abas (idempotente).

@@ -3,6 +3,7 @@
 //   node board.mjs list                 -> JSON com as tarefas por status
 //   node board.mjs add <titulo> [tipo] [projeto] [dificuldade] [forma] [para]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
+//   node board.mjs docs                 -> JSON com os documentos de documentos/<missão>/, agrupados por missão
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
@@ -123,9 +124,57 @@ function move(file, to) {
   return { file, status: to, from };
 }
 
+// Documentos gerados pelas IAs (PDF, planilha, imagem, texto...): ficam em documentos/<AAAA-MM-DD-titulo-da-missao>/
+// (mesmo nome do arquivo da missão que mandou construir) ou em documentos/avulsos/ quando não há missão.
+// Cada pasta é ligada à missão pelo nome do arquivo (título, IA e status vêm do cartão da missão).
+function docs() {
+  const raiz = join(ROOT, "documentos");
+  const missoes = {};
+  for (const s of STATUS) {
+    let files = [];
+    try { files = readdirSync(dir(s)).filter((f) => f.endsWith(".md")); } catch {}
+    for (const f of files) {
+      try { const fm = front(readFileSync(join(dir(s), f), "utf8")); missoes[f.replace(/\.md$/, "")] = { titulo: fm.titulo || f, agente: fm.agente || "", status: s }; } catch {}
+    }
+  }
+  const lerPasta = (abs, rel) => {
+    const out = [];
+    let itens = [];
+    try { itens = readdirSync(abs, { withFileTypes: true }); } catch { return out; }
+    for (const e of itens) {
+      if (e.name.startsWith(".") || e.name.toLowerCase() === "readme.md") continue;
+      const p = join(abs, e.name);
+      if (e.isDirectory()) { out.push(...lerPasta(p, rel ? `${rel}/${e.name}` : e.name)); continue; }
+      try { const st = statSync(p); out.push({ nome: rel ? `${rel}/${e.name}` : e.name, caminho: p, ext: (e.name.split(".").pop() || "").toLowerCase(), tamanho: st.size, mtime: Math.floor(st.mtimeMs / 1000) }); } catch {}
+    }
+    return out;
+  };
+  const grupos = [];
+  let pastas = [];
+  try { pastas = readdirSync(raiz, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")); } catch {}
+  for (const e of pastas) {
+    const arquivos = lerPasta(join(raiz, e.name), "").sort((a, b) => b.mtime - a.mtime);
+    if (!arquivos.length) continue;
+    const m = missoes[e.name];
+    grupos.push({ pasta: e.name, titulo: m?.titulo ?? (e.name === "avulsos" ? "Avulsos (sem missão)" : e.name), agente: m?.agente ?? "", status: m?.status ?? "", arquivos, recente: arquivos[0].mtime });
+  }
+  // Arquivos soltos na raiz de documentos/ entram em "avulsos".
+  let soltos = [];
+  try { soltos = readdirSync(raiz, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".") && e.name.toLowerCase() !== "readme.md"); } catch {}
+  if (soltos.length) {
+    const arquivos = soltos.map((e) => { const p = join(raiz, e.name); const st = statSync(p); return { nome: e.name, caminho: p, ext: (e.name.split(".").pop() || "").toLowerCase(), tamanho: st.size, mtime: Math.floor(st.mtimeMs / 1000) }; }).sort((a, b) => b.mtime - a.mtime);
+    const av = grupos.find((g) => g.pasta === "avulsos");
+    if (av) { av.arquivos.push(...arquivos); av.arquivos.sort((a, b) => b.mtime - a.mtime); av.recente = av.arquivos[0].mtime; }
+    else grupos.push({ pasta: "avulsos", titulo: "Avulsos (sem missão)", agente: "", status: "", arquivos, recente: arquivos[0].mtime });
+  }
+  grupos.sort((a, b) => b.recente - a.recente);
+  return { raiz, grupos };
+}
+
+
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : list();
+  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

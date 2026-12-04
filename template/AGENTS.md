@@ -21,6 +21,7 @@ mas nunca contradizem estas.
 | `contexto/` | Decisões, glossário e contexto que vale para todos |
 | `sessoes/<agente>/` | Resumos de sessão de cada IA (`claude`, `codex`, `outras`) |
 | `projetos/<nome>/` | Ficha e contexto de cada projeto (o código fica no repositório do próprio projeto) |
+| `documentos/<missão>/` | Arquivos gerados pelas IAs (PDF, planilha, imagem, relatório), uma pasta por missão |
 
 ## Tarefas (o quadro da guilda)
 
@@ -129,6 +130,14 @@ nível certo pela dificuldade; quem abrir a IA à mão segue a mesma tabela.
 - **Escalar:** duas validações falhando seguidas, ou causa raiz não encontrada → pare, registre e
   sugira à pessoa subir a dificuldade (não suba sozinha).
 - **Voltar:** feita a parte difícil, validação e registro podem seguir no modelo leve.
+
+## Documentos gerados
+
+Quando a pessoa pedir um documento (PDF, planilha, apresentação, imagem, relatório), salve o arquivo em
+`documentos/<nome-do-arquivo-da-missao-sem-.md>/` (a pasta tem o mesmo nome da missão que mandou construir; sem
+missão, `documentos/avulsos/`) e cite o caminho no Andamento e no Resultado da tarefa. O botão **📜 Documentos**
+do Salão da Guilda lista tudo por missão e abre o arquivo ao clique. Documentos são privados: ficam só na base,
+nunca no repositório público da skill nem no de um projeto. Não grave segredos neles.
 
 ## Sessões e compartilhamento de contexto
 

@@ -87,6 +87,9 @@ export default class Salao extends View {
     // Missões expandidas: a lista mostra só o nome; ao clicar abre detalhes, central e threads.
     try { this.expanded = new Set(JSON.parse(localStorage.getItem("expandidas") || "[]")); } catch { this.expanded = new Set(); }
     this.allDone = false;
+    this.view = "quadro";       // quadro | docs (Documentos: arquivos gerados pelas IAs, por missão)
+    this.docs = null;
+    this.docsClosed = new Set();
     this.boardInput = InputState.new({ placeholder: "Nova missão… (Enter forja)" });
     this.boardInput.on("submit", (_e, cx) => this.addBoard(cx));
     if (checking()) { this.loading = false; return; }
@@ -95,7 +98,55 @@ export default class Salao extends View {
   }
 
   refresh(cx) {
-    cx.spawn(async (cx) => { await this.loadBoard(); this.loading = false; cx.notify(); });
+    cx.spawn(async (cx) => { await this.loadBoard(); if (this.view === "docs") await this.loadDocs(); this.loading = false; cx.notify(); });
+  }
+
+  async loadDocs() {
+    try { this.docs = await this.board_(["docs"]); this.docsError = null; }
+    catch (e) { this.docsError = `Não consegui ler os documentos: ${e.message ?? e}`; }
+  }
+
+  toggleDocs(cx) {
+    this.view = this.view === "docs" ? "quadro" : "docs";
+    cx.notify();
+    if (this.view === "docs") cx.spawn(async (cx) => { await this.loadDocs(); cx.notify(); });
+  }
+
+  // Documentos gerados pelas IAs, agrupados pela missão que mandou construir (pasta documentos/<missão>/).
+  docsRows(t) {
+    if (this.docsError) return [div().px(14).py(4).text_size(14).text_color(t.ansi1).child(this.docsError)];
+    if (!this.docs) return [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo os documentos…")];
+    const grupos = this.docs.grupos ?? [];
+    const ICON = { pdf: "📕", doc: "📘", docx: "📘", xls: "📗", xlsx: "📗", csv: "📗", ppt: "📙", pptx: "📙", png: "🖼", jpg: "🖼", jpeg: "🖼", gif: "🖼", svg: "🖼", md: "📝", txt: "📝", json: "🧾", html: "🌐", zip: "🗜" };
+    const tam = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+    const dia = (sec) => new Date(sec * 1000).toLocaleDateString("pt-BR");
+    const rows = [
+      h_flex().flex_none().px(12).py(4).gap(8).items_center()
+        .child(div().flex_1().text_size(13).text_color(t.dim).child("Documentos que as IAs geraram, por missão. Clique para abrir."))
+        .child(this.chip("docs-back", "← Quadro", false, t, (cx) => this.toggleDocs(cx)))
+        .child(this.chip("docs-reload", "↻", false, t, (cx) => cx.spawn(async (cx) => { await this.loadDocs(); cx.notify(); })))
+        .child(this.chip("docs-folder", "📂 Pasta", false, t, () => this.openPath(this.docs.raiz))),
+    ];
+    if (!grupos.length) rows.push(div().px(14).py(8).text_size(14).text_color(t.dim).child("Nenhum documento ainda. Peça a uma IA para gerar um PDF ou planilha: ele aparece aqui."));
+    for (const g of grupos) {
+      const aberto = !this.docsClosed.has(g.pasta);
+      rows.push(h_flex().id(`docg-${g.pasta}`).flex_none().mx(8).px(8).h(32).gap(8).items_center().rounded(3).cursor_pointer()
+        .bg(`${t.background}99`).hover((el) => el.bg(t.hover))
+        .on_click((_e, cx) => { cx.stop_propagation(); this.docsClosed.has(g.pasta) ? this.docsClosed.delete(g.pasta) : this.docsClosed.add(g.pasta); cx.notify(); })
+        .child(div().flex_none().w(14).text_size(12).text_color(t.dim).child(aberto ? "▾" : "▸"))
+        .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(t.foreground).child(g.titulo))
+        .child(div().flex_none().text_size(12).text_color(t.dim).child(`${g.agente ? g.agente + " · " : ""}${g.arquivos.length} arquivo${g.arquivos.length === 1 ? "" : "s"}`)));
+      if (!aberto) continue;
+      for (const f of g.arquivos) {
+        rows.push(h_flex().id(`doc-${f.caminho}`).flex_none().ml(30).mr(8).px(8).h(30).gap(8).items_center().rounded(3).cursor_pointer()
+          .hover((el) => el.bg(t.hover)).tooltip(f.caminho)
+          .on_click((_e, cx) => { cx.stop_propagation(); this.openPath(f.caminho); })
+          .child(div().flex_none().text_size(15).child(ICON[f.ext] ?? "📄"))
+          .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(f.nome))
+          .child(div().flex_none().text_size(11).text_color(t.dim).child(`${tam(f.tamanho)} · ${dia(f.mtime)}`)));
+      }
+    }
+    return rows;
   }
 
   async board_(args) {
@@ -593,11 +644,15 @@ export default class Salao extends View {
 
   render(cx) {
     const t = theme();
-    const body = this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o salão…")] : this.boardRows(t);
+    const body = this.view === "docs" ? this.docsRows(t) : this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o salão…")] : this.boardRows(t);
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_1().text_size(18).text_color(t.accent).child("⚔ Salão da Guilda"))
+        .child(div().flex_1().text_size(18).text_color(t.accent).child(this.view === "docs" ? "📜 Documentos" : "⚔ Salão da Guilda"))
+        .child(div().id("board-docs").flex_none().px(5).rounded(3).text_size(16).text_color(this.view === "docs" ? t.accent : t.dim)
+          .tooltip(this.view === "docs" ? "Voltar ao quadro de missões" : "Documentos gerados pelas IAs, por missão")
+          .hover((el) => el.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => { cx.stop_propagation(); this.toggleDocs(cx); }).child("📜"))
         .child(div().id("board-all").flex_none().px(5).rounded(3).text_size(15).text_color(t.dim)
           .tooltip(COLUMNS.every((c) => this.open.has(c.id)) ? "Mostrar todas as missões" : "Ocultar todas as missões")
           .hover((el) => el.bg(t.hover).text_color(t.foreground))

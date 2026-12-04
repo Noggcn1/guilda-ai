@@ -211,7 +211,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +277,220 @@
+@@ -180,56 +277,224 @@
      return out;
    }
  
@@ -388,10 +388,15 @@
 -          // Session name (set with /rename) under the tab name; takes no row when unset.
 -          .when(Boolean(cache?.name), (el) =>
 -            el.child(div().w_full().min_w(0).truncate().text_size(11).text_color(t.dim).child(cache.name)),
++              .child(div().id(`book-${a.address}`).flex_none().text_size(14).cursor_pointer().tooltip("Guia de modelos: qual usar por dificuldade")
++                .opacity(this.guideFor === a.address ? 1 : 0.75).hover((s) => s.opacity(1))
++                .on_click((_e, cx) => { cx.stop_propagation(); this.guideFor = this.guideFor === a.address ? null : a.address; cx.notify(); })
++                .child("📖"))
 +              .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(a.tab_name || a.address))
 +              .child(div().flex_none().text_size(11).text_color(state.color).child(state.text)),
            )
 +          .when(this.jobPick === a.address, (el) => el.child(this.jobPicker(a, t)))
++          .when(this.guideFor === a.address, (el) => el.child(this.guide(t)))
            // Program tag: gold for Claude, purple for builders (orange means blocked).
 -          // Claude: model on the tag row. Builders: model on its own row, so long names fit.
 -          .when(Boolean(label), (el) => el.child(tag(label, label.builder ? null : model, t)))
@@ -426,8 +431,7 @@
 +  // Guia rápido: qual modelo e nível usar (o mesmo da tabela "Dificuldade → modelo e fluxo" da guilda).
 +  // Fica acima dos personagens e pode ser recolhido (lembrado entre aberturas).
 +  guide(t) {
-+    if (this.guideOpen === undefined) { try { this.guideOpen = localStorage.getItem("guia") !== "fechado"; } catch { this.guideOpen = true; } }
-+    const open = this.guideOpen;
++    const open = true;
 +    const cell = (w, text, color) => div().flex_none().w(w).truncate().text_size(12).text_color(color).child(text);
 +    const row = (cor, estrelas, quando, claude, codex) => h_flex().w_full().gap(4).items_center().pl(5).border_l(3).border_color(cor)
 +      .tooltip(quando)
@@ -435,8 +439,8 @@
 +      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.accent).child(claude))
 +      .child(cell(52, codex, "#b39ddb"));
 +    const head = h_flex().id("guia-head").w_full().gap(6).items_center().cursor_pointer()
-+      .tooltip(open ? "Recolher o guia" : "Mostrar o guia: qual modelo e nível usar por dificuldade")
-+      .on_click((_e, cx) => { this.guideOpen = !open; try { localStorage.setItem("guia", open ? "fechado" : "aberto"); } catch {} cx.notify(); })
++      .tooltip("Fechar o guia")
++      .on_click((_e, cx) => { cx.stop_propagation(); this.guideFor = null; cx.notify(); })
 +      .child(div().flex_none().text_size(12).text_color(t.dim).child(open ? "▾" : "▸"))
 +      .child(div().flex_1().text_size(13).text_color(t.foreground).child("📜 Guia de modelos"))
 +      .when(open, (el) => el.child(cell(52, "Codex", t.dim)))
@@ -455,14 +459,6 @@
    render(cx) {
      const t = theme();
      const list = agents();
-@@ -254,6 +515,7 @@
-           .gap(6)
-           .p(6)
-           .overflow_y_scrollbar()
-+          .child(this.guide(t))
-           .children(list.map((a) => this.card(a, now, sprites[a.address] ?? null, t)))
-           .when(list.length === 0, (el) =>
-             el.child(div().p(8).text_size(12).text_color(t.dim).child("No agents")),
 --- a/lib.js
 +++ b/lib.js
 @@ -186,8 +186,12 @@

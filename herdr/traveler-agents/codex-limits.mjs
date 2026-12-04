@@ -61,4 +61,26 @@ for (const f of files.slice(0, 20)) {
     break; // só o último de cada arquivo
   }
 }
+// Modelo e nível da sessão mais recente (último turn_context) e os modelos que o Codex oferece.
+let atual = null;
+for (const f of files.slice(0, 5)) {
+  const lines = tail(f.p, f.s, 2_000_000).split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes('"turn_context"')) continue;
+    let o;
+    try { o = JSON.parse(lines[i]); } catch { continue; }
+    const p = o?.payload ?? {};
+    const at = Date.parse(o.timestamp) || f.m;
+    const effort = p.effort ?? p.reasoning_effort ?? p.model_reasoning_effort ?? null;
+    if (!atual || at > atual.at) atual = { at, model: typeof p.model === "string" ? p.model : null, effort: typeof effort === "string" ? effort : null };
+    break;
+  }
+}
+let models = [];
+try {
+  const cache = JSON.parse(readFileSync(join(homedir(), ".codex", "models_cache.json"), "utf8"));
+  models = (cache.models ?? []).filter((m) => m.visibility === "list" && typeof m.slug === "string").map((m) => m.slug);
+} catch {}
+if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, models });
+else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, models };
 process.stdout.write(JSON.stringify(result));

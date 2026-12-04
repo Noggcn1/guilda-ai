@@ -1,15 +1,28 @@
-# HP/SP do Codex no cartão do personagem
+# Cartão do herói (traveler-agents)
 
-O mod `traveler-agents` (do layout do HERDR) só mostrava HP/SP para o Claude, porque o Codex não
-tem `statusLine`. Esta adaptação lê os limites do Codex nos arquivos de sessão dele:
+Personalizações da guilda no mod `traveler-agents` do layout Traveler do HERDR
+([herdr-traveler](https://github.com/franky5440-afk/herdr-traveler), licença Apache 2.0). O patch
+parte do `main.js` e do `lib.js` originais desse repositório.
 
-- **HP** = semana (janela de 7 dias) · **SP** = janela de 5 horas, como no Claude.
-- `codex-limits.mjs` lê o último `rate_limits` de `~/.codex/sessions/**.jsonl`.
-- `codex-hp-sp.patch` altera o `main.js` do `traveler-agents` para chamar o script a cada 30 s.
+- **HP** = quanto sobra da cota semanal · **SP** = quanto sobra da janela de 5 horas (Claude e Codex).
+- Status em estilo jogo (Na Taverna, Em missão, Descansando…), troca de personagem e bordas por estado.
+- **Modelo e nível no cartão**, com letra maior: no Claude troca na mesma conversa (`/model`, `/effort`);
+  no Codex, "Aplicar" reabre a aba com `codex resume --last` no modelo e nível escolhidos.
+- **Abas de missão** (abertas pelo ⚔ Herói do Salão da Guilda): o seletor fica travado (🔒), porque o
+  nível segue a dificuldade da missão. Em abas normais a troca é livre.
 
-Aplicar (na pasta `mods/traveler-agents` do herdr-app):
+Arquivos:
+- `traveler-agents.patch` — mudanças no `main.js` e no `lib.js`.
+- `statusline.mjs` — statusLine do Claude Code que grava os números do cartão.
+- `codex-limits.mjs` — lê limites, modelo e nível do Codex em `~/.codex/sessions`.
+
+Aplicar (na pasta `mods/traveler-agents` do herdr-app, com os arquivos originais):
 ```
-cp codex-limits.mjs <herdr-app>/mods/traveler-agents/
-cd <herdr-app>/mods/traveler-agents && patch -p1 < <este-repo>/herdr/traveler-agents/codex-hp-sp.patch
+cp statusline.mjs codex-limits.mjs <herdr-app>/mods/traveler-agents/
+cd <herdr-app>/mods/traveler-agents && patch -p1 < <este-repo>/herdr/traveler-agents/traveler-agents.patch
 ```
-Se o HERDR atualizar o `traveler-agents`, reaplique. Os números são os do último uso do Codex.
+No Claude Code, aponte a statusLine para o script (`~/.claude/settings.json`):
+```json
+"statusLine": { "type": "command", "command": "node \"<herdr-app>/mods/traveler-agents/statusline.mjs\"" }
+```
+Se o HERDR atualizar o `traveler-agents`, reaplique o patch.

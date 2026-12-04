@@ -1,0 +1,464 @@
+--- a/main.js
++++ b/main.js
+@@ -2,16 +2,36 @@
+ // 只讀快取檔、不跑指令、不連網、不讀對話紀錄與憑證，沒有數字就不畫數字。
+ import { View, div, image, svg } from "gpui-kit";
+ import { h_flex, v_flex } from "gpui-base";
+-import { agents, appHome, readTextFile, run, setAgentOrder, spaces, theme, window } from "herdr";
+-import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames } from "./lib.js";
++import { agents, appHome, exec, hc, notify, panes, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
++import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames, untilText } from "./lib.js";
+ 
+ const HOME = appHome();
++const SESSIONS_DIR = `${HOME}/data/traveler/sessions`;
+ const JOBS_FILE = `${HOME}/mods/traveler-agents/jobs.json`;
+ const PIC = 72;
+ // Full-body sprites are 36x48 pixels at 4x: 72x96 points, two pixels per point on Retina.
+ const SPRITE_W = 72;
+ const SPRITE_H = 96;
+-const STATUS = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
++const STATUS = { working: "Em missão", blocked: "Aguardando você", done: "Missão cumprida", idle: "Na Taverna" };
++// Fonte pixelada (vem do mod nativo win98, carregada pelo HERDR).
++const MISSIONS_FILE = `${appHome()}/data/guild-menu/missoes-abertas.json`;
++export const FONT = "Pixelated MS Sans Serif";
++const JOB_LIST = ["apothecary", "cleric", "dancer", "hunter", "merchant", "scholar", "thief", "warrior"];
++const JOB_NAMES = { apothecary: "Boticário", cleric: "Clériga", dancer: "Dançarina", hunter: "Caçador", merchant: "Mercador", scholar: "Estudioso", thief: "Ladra", warrior: "Guerreiro" };
++
++// Borda e cor do status: verde disponível, azul trabalhando, vermelho esgotado, laranja aguardando você.
++function stateOf(a, exhausted, t) {
++  if (exhausted) return { color: t.ansi1, text: "Descansando" };
++  if (a.status === "blocked") return { color: t.blocked, text: STATUS.blocked };
++  if (a.status === "working") return { color: t.ansi4, text: STATUS.working };
++  return { color: t.ansi2, text: STATUS[a.status] ?? a.status };
++}
++
++function ago(seconds) {
++  if (seconds < 90) return "agora";
++  const m = Math.round(seconds / 60);
++  return m < 60 ? `há ${m} min` : `há ${Math.round(m / 60)} h`;
++}
+ 
+ // 肖像：有全身動圖就畫 render 算好的那一格；否則配到職業畫肖像圖；沒配到退回程式圖示（單色用 svg、圖片用 image），都沒有就留空。
+ function portrait(a, assigned, sprite, t) {
+@@ -27,29 +47,27 @@
+ }
+ 
+ // 一條 HP/SP 條：pct 為 null 就不填色、只顯示「—」；過舊的數字旁加「舊」並轉暗。
+-function bar(label, g, color, t) {
++function bar(id, label, g, color, t, tip) {
+   return h_flex()
++    .id(id)
+     .w_full()
+     .min_w(0)
+-    .h(14)
++    .h(18)
+     .gap(6)
+     .items_center()
+-    .child(div().w(20).flex_none().text_size(10).text_color(t.dim).child(label))
++    .when(Boolean(tip), (el) => el.tooltip(tip))
++    .child(div().w(22).flex_none().text_size(11).text_color(t.dim).child(label))
+     .child(
+       h_flex()
+         .flex_1()
+         .min_w(0)
+-        .h(6)
++        .h(9)
+         .bg(t.raised)
++        .border(1)
++        .border_color(t.border)
+         .when(g.pct !== null, (el) => el.child(div().h_full().w(`${g.pct}%`).bg(color))),
+     )
+-    .child(
+-      div()
+-        .flex_none()
+-        .text_size(11)
+-        .text_color(g.stale ? t.dim : t.foreground)
+-        .child(g.stale ? `${g.text} old` : g.text),
+-    );
++    .child(div().w(36).flex_none().text_size(11).text_color(t.foreground).child(g.text));
+ }
+ 
+ // Tag row: a small framed label, then "model · effort" when known.
+@@ -58,7 +76,7 @@
+   return h_flex()
+     .w_full()
+     .min_w(0)
+-    .h(16)
++    .h(22)
+     .gap(6)
+     .items_center()
+     .child(
+@@ -67,15 +85,28 @@
+         .px(5)
+         .border(1)
+         .border_color(color)
+-        .text_size(10)
++        .font_family(PICK_FONT)
++        .text_size(12)
+         .text_color(color)
+         .child(label.text),
+     )
+     .when(model !== null, (el) => el.child(modelLine(model, t)));
+ }
+ 
++const MODELS = [
++  { id: "opus", label: "Opus" },
++  { id: "sonnet", label: "Sonnet" },
++  { id: "haiku", label: "Haiku" },
++  { id: "fable", label: "Fable" },
++];
++const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
++const CODEX_EFFORTS = ["low", "medium", "high", "xhigh"];
++// Seletor de modelo e nível com letra maior e legível (a mesma fonte dos painéis da guilda).
++const PICK_FONT = "Cascadia Mono";
++const isClaude = (a) => typeof a.app === "string" && a.app.startsWith("claude");
++
+ function modelLine(model, t) {
+-  return div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(model);
++  return div().flex_1().min_w(0).truncate().font_family(PICK_FONT).text_size(13).text_color(t.foreground).child(model);
+ }
+ 
+ export default class Traveler extends View {
+@@ -86,18 +117,67 @@
+     this.started = Date.now();
+     this.nextFrame = null;
+     this.seen = new Set();
++    this.watching = false;
++    this.codexAcct = null;
++    this.missions = {};
+     this.loadJobs(cx);
++    this.loadMissions(cx);
++    // Abas abertas pelo Salão da Guilda para uma missão: o nível delas vem da dificuldade.
++    cx.timer.every(10000, (cx) => this.loadMissions(cx));
+     this.load(cx);
++    this.loadCodex(cx);
+     this.loadRemote(cx);
++    this.watch(cx);
+     cx.timer.every(60000, (cx) => {
+       this.load(cx);
++      this.loadCodex(cx);
++      this.watch(cx);
+       this.loadRemote(cx);
+     });
+   }
+ 
++  // 監看快取資料夾：有變更就重讀。資料夾不存在或不被允許時結束迴圈，
++  watch(cx) {
++    if (this.watching) return;
++    this.watching = true;
++    cx.spawn(async (cx) => {
++      let quick = 0;
++      for (;;) {
++        let changed;
++        const started = Date.now();
++        try {
++          changed = await watchFolder(SESSIONS_DIR);
++        } catch {
++          break;
++        }
++        // 立刻回來又沒有任何變更，代表監看沒真的生效，也別讓它空轉。
++        quick = Date.now() - started < 500 && (changed ?? []).length === 0 ? quick + 1 : 0;
++        if (quick >= 3) break;
++        this.load(cx);
++      }
++      this.watching = false;
++    });
++  }
++
++  loadMissions(cx) {
++    cx.spawn(async (cx) => {
++      const text = await readTextFile(MISSIONS_FILE).catch(() => null);
++      if (text === this.missionsText) return;
++      this.missionsText = text;
++      try { const m = JSON.parse(text); this.missions = m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { this.missions = {}; }
++      cx.notify();
++    });
++  }
++
++  // Aba de missão? O modelo e o nível ficam travados (definidos pela dificuldade da missão).
++  missionOf(a) {
++    return a?.tab_name ? this.missions[a.tab_name] ?? null : null;
++  }
++
+   loadJobs(cx) {
+     cx.spawn(async (cx) => {
+       const text = await readTextFile(JOBS_FILE).catch(() => null);
++      this.jobsText = text;
+       let jobs = {};
+       try {
+         const parsed = JSON.parse(text);
+@@ -126,6 +206,23 @@
+         next[w.address] = parseCache(text);
+       }
+       this.cache = next;
++      // A leitura de cota mais recente entre os Claudes abertos (os números são da conta).
++      this.account = Object.values(next)
++        .filter((c) => c && (c.hp !== null || c.sp !== null))
++        .reduce((best, c) => (!best || c.updatedAt > best.updatedAt ? c : best), null);
++      cx.notify();
++    });
++  }
++
++  // HP/SP do Codex: o Codex não escreve statusLine; codex-limits.mjs lê o último rate_limits
++  // dos arquivos de sessão em ~/.codex/sessions (HP = semana, SP = janela de 5 horas).
++  loadCodex(cx) {
++    cx.spawn(async (cx) => {
++      try {
++        const r = await exec("node", [`${HOME}/mods/traveler-agents/codex-limits.mjs`], { timeout: 15000 });
++        const d = JSON.parse(r.stdout || "null");
++        this.codexAcct = d && typeof d.updatedAt === "number" ? d : null;
++      } catch { /* sem Node ou sem sessões do Codex: as barras mostram "—" */ }
+       cx.notify();
+     });
+   }
+@@ -180,53 +277,188 @@
+     return out;
+   }
+ 
++  // Troca o modelo ou o nível do Claude daquele terminal enviando o comando para ele.
++  // Obs.: o Claude Code também grava a escolha como padrão para sessões novas.
++  send(address, text, cx) {
++    this.picking = null;
++    cx.spawn(async (cx) => {
++      try { await hc(["send", address, text]); } catch {}
++      cx.notify();
++    });
++    cx.notify();
++  }
++
++  chooser(a, cache, t) {
++    const codex = a.app === "codex";
++    const current = (cache?.model ?? "").toLowerCase();
++    const effort = (cache?.effort ?? (codex ? "medium" : "")).toLowerCase();
++    const sel = codex ? (this.codexSel?.[a.address] ?? { model: cache?.model ?? null, effort }) : null;
++    const chip = (id, text, on, fn) => div().id(id).flex_none().px(7).h(24).flex().items_center().rounded(3)
++      .border(1).border_color(on ? t.accent : t.border).text_size(13).text_color(on ? t.accent : t.foreground)
++      .bg(`${t.surface}e0`).cursor_pointer().hover((s) => s.border_color(t.accent))
++      .on_click((_e, cx) => { cx.stop_propagation(); fn(cx); })
++      .child(text);
++    const label = (text) => div().text_size(12).text_color(t.dim).child(text);
++    const wrap = (items) => h_flex().gap(4).flex_wrap().children(items);
++    if (!codex) {
++      return v_flex().id(`chooser-${a.address}`).w_full().gap(4).py(3).font_family(PICK_FONT)
++        .child(label("MODELO"))
++        .child(wrap(MODELS.map((m) => chip(`m-${a.address}-${m.id}`, m.label, current.includes(m.id), (cx) => this.send(a.address, `/model ${m.id}`, cx)))))
++        .child(label("NÍVEL"))
++        .child(wrap(EFFORTS.map((e) => chip(`e-${a.address}-${e}`, e, effort === e, (cx) => this.send(a.address, `/effort ${e}`, cx)))));
++    }
++    // Codex: não troca de modelo por fora; "Aplicar" reabre a aba retomando a mesma conversa.
++    const models = (this.codexAcct?.models?.length ? this.codexAcct.models : [cache?.model].filter(Boolean));
++    const pick = (patch) => (cx) => { this.codexSel = { ...this.codexSel, [a.address]: { ...sel, ...patch } }; cx.notify(); };
++    const mudou = sel.model !== (cache?.model ?? null) || sel.effort !== effort;
++    return v_flex().id(`chooser-${a.address}`).w_full().gap(4).py(3).font_family(PICK_FONT)
++      .child(label("MODELO"))
++      .child(wrap(models.map((m) => chip(`m-${a.address}-${m}`, m.replace(/^gpt-/, ""), sel.model === m, pick({ model: m })))))
++      .child(label("NÍVEL"))
++      .child(wrap(CODEX_EFFORTS.map((e) => chip(`e-${a.address}-${e}`, e, sel.effort === e, pick({ effort: e })))))
++      .when(mudou, (el) => el.child(h_flex().gap(6).items_center().pt(2)
++        .child(chip(`apply-${a.address}`, "Aplicar (reabre o Codex)", true, (cx) => this.restartCodex(a, sel, cx)))));
++  }
++
++  // Fecha a aba do Codex e abre outra no mesmo lugar com `codex resume --last` no modelo e nível
++  // escolhidos: a conversa continua, já no nível novo. Só com o Codex parado.
++  restartCodex(a, sel, cx) {
++    if (a.status === "working" || a.status === "blocked") {
++      notify({ title: "Codex ocupado", body: "Espere o Codex terminar o que está fazendo para trocar o modelo.", level: "error" });
++      return;
++    }
++    const pane = panes().find((p) => p.pane === a.pane);
++    const folder = pane?.cwd;
++    if (!folder) { notify({ title: "Não achei a pasta do Codex", body: "Abra o Codex de novo pela aba normal.", level: "error" }); return; }
++    const argv = ["codex", "resume", "--last"];
++    if (sel.model) argv.push("-m", sel.model);
++    if (sel.effort) argv.push("-c", `model_reasoning_effort="${sel.effort}"`);
++    this.picking = null;
++    this.codexSel = { ...this.codexSel, [a.address]: undefined };
++    run("tab.close", { id: a.tab });
++    run("tab.new", { folder, argv, name: a.tab_name, focus: true });
++    cx.notify();
++  }
++
++  // Grava a classe escolhida para o nome da aba no jobs.json (o mod de abas relê sozinho).
++  setJob(name, job, cx) {
++    this.jobPick = null;
++    const key = (name ?? "").trim();
++    if (!key) return;
++    const jobs = Object.fromEntries(Object.entries(this.jobs).filter(([k]) => k.trim().toLowerCase() !== key.toLowerCase()));
++    const next = { [key]: job, ...jobs };
++    this.jobs = next;
++    cx.notify();
++    cx.spawn(async (cx) => {
++      const text = JSON.stringify(next, null, 2) + "\n";
++      try { await writeTextFile(JOBS_FILE, text, this.jobsText ?? null); this.jobsText = text; }
++      catch {
++        // Mudou por fora: relê e aplica por cima.
++        const fresh = await readTextFile(JOBS_FILE).catch(() => null);
++        let base = {};
++        try { base = JSON.parse(fresh) ?? {}; } catch {}
++        const merged = { [key]: job, ...Object.fromEntries(Object.entries(base).filter(([k]) => k.trim().toLowerCase() !== key.toLowerCase())) };
++        const t2 = JSON.stringify(merged, null, 2) + "\n";
++        try { await writeTextFile(JOBS_FILE, t2, fresh); this.jobsText = t2; this.jobs = merged; } catch {}
++      }
++      cx.notify();
++    });
++  }
++
++  jobPicker(a, t) {
++    const current = jobIn(a.tab_name, this.assigned);
++    const cell = (job) => div().id(`job-${a.address}-${job}`).flex_none().size(34).border(1)
++      .border_color(job === current ? t.accent : t.border).bg(`${t.surface}e0`).cursor_pointer()
++      .hover((s) => s.border_color(t.accent)).tooltip(JOB_NAMES[job])
++      .on_click((_e, cx) => { cx.stop_propagation(); this.setJob(a.tab_name, job, cx); })
++      .child(image(`mods/traveler-agents/art/${job}.png`).size(32));
++    return v_flex().id(`jobs-${a.address}`).w_full().gap(3).py(2)
++      .child(div().text_size(11).text_color(t.dim).child("PERSONAGEM"))
++      .child(h_flex().gap(3).children(JOB_LIST.slice(0, 4).map(cell)))
++      .child(h_flex().gap(3).children(JOB_LIST.slice(4).map(cell)));
++  }
++
+   card(a, now, sprite, t) {
+-    const cache = this.cache[a.address] ?? this.remote[a.address] ?? null;
+-    const hp = gauge(cache ? cache.hp : null, cache ? cache.updatedAt : null, now);
+-    const sp = gauge(cache ? cache.sp : null, cache ? cache.updatedAt : null, now);
+-    // blocked 一眼看得出來：框線與狀態文字都用 t.blocked，蓋過 focused 的 t.accent。
+-    const frame = a.status === "blocked" ? t.blocked : a.focused ? t.accent : t.border;
+-    const statusColor = a.status === "blocked" ? t.blocked : t[a.status] ?? t.dim;
++    const own = this.cache[a.address] ?? this.remote[a.address] ?? null;
++    // HP/SP são da conta: valem os números mais recentes de qualquer Claude desta máquina.
++    // Modelo e nível continuam sendo os desta sessão.
++    const acct = isClaude(a) ? this.account : a.app === "codex" && cachePath(HOME, a.address) !== null ? this.codexAcct : null;
++    const cache = own && acct && (a.app === "codex" || acct.updatedAt > own.updatedAt)
++      ? { ...own, hp: acct.hp, sp: acct.sp, hpReset: acct.hpReset, spReset: acct.spReset, updatedAt: acct.updatedAt }
++      : own ?? acct;
++    // Janela que já renovou conta como cheia até o Claude mandar o número novo.
++    const hpVal = a.app !== "codex" && cache && cache.hpReset && now >= cache.hpReset ? 100 : cache?.hp ?? null;
++    const spVal = a.app !== "codex" && cache && cache.spReset && now >= cache.spReset ? 100 : cache?.sp ?? null;
++    const hp = gauge(hpVal, cache ? cache.updatedAt : null, now);
++    const sp = gauge(spVal, cache ? cache.updatedAt : null, now);
++    const exhausted = hpVal === 0 || spVal === 0;
++    const state = stateOf(a, exhausted, t);
+     const label = appLabel(a.app);
++    const mission = this.missionOf(a);
+     const model = modelText(cache?.model, cache?.effort);
++    const age = cache ? ` · atualizado ${ago(now - cache.updatedAt)}` : "";
++    const hpUntil = untilText(cache?.hpReset, now), spUntil = untilText(cache?.spReset, now);
++    const hpTip = hp.pct === null ? "Semana: sem dados ainda" : `Semana: ${hp.pct}% disponível (usou ${100 - hp.pct}%)${hpUntil ? ` · renova em ${hpUntil}` : ""}${age}`;
++    const spTip = sp.pct === null ? "Janela de 5h: sem dados ainda" : `Janela de 5h: ${sp.pct}% disponível${spUntil ? ` · renova em ${spUntil}` : ""}${age}`;
+     return h_flex()
+       .id(`traveler-${a.address}`)
+       .w_full()
+       .flex_none()
+-      .p(8)
+-      .gap(10)
++      .p(10)
++      .gap(12)
+       .items_center()
++      .font_family(FONT)
+       .bg(`${t.surface}c8`)
+-      .border(1)
+-      .border_color(frame)
++      .border(2)
++      .border_color(state.color)
+       .cursor_pointer()
+       .hover((s) => s.bg(t.hover))
+       .on_click(() => run("agent.focus", { terminal: a.address }))
+-      .child(portrait(a, this.assigned, sprite, t))
++      .child(
++        div().relative().flex_none()
++          .child(portrait(a, this.assigned, sprite, t))
++          .child(div().id(`pick-${a.address}`).absolute().top(0).left(0).size(14).border(1).border_color(t.accent)
++            .bg(`${t.surface}e0`).cursor_pointer().hover((s) => s.bg(t.accent)).tooltip("Trocar personagem")
++            .on_click((_e, cx) => { cx.stop_propagation(); this.jobPick = this.jobPick === a.address ? null : a.address; cx.notify(); })),
++      )
+       .child(
+         v_flex()
+           .flex_1()
+           .min_w(0)
+-          .gap(4)
++          .gap(5)
+           .child(
+             h_flex()
+               .w_full()
+               .min_w(0)
+               .gap(8)
+               .items_center()
+-              .child(div().flex_1().min_w(0).truncate().font_semibold().child(a.tab_name || a.address))
+-              .child(div().flex_none().text_size(11).text_color(statusColor).child(STATUS[a.status] ?? a.status)),
+-          )
+-          // Session name (set with /rename) under the tab name; takes no row when unset.
+-          .when(Boolean(cache?.name), (el) =>
+-            el.child(div().w_full().min_w(0).truncate().text_size(11).text_color(t.dim).child(cache.name)),
++              .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(a.tab_name || a.address))
++              .child(div().flex_none().text_size(11).text_color(state.color).child(state.text)),
+           )
++          .when(this.jobPick === a.address, (el) => el.child(this.jobPicker(a, t)))
+           // Program tag: gold for Claude, purple for builders (orange means blocked).
+-          // Claude: model on the tag row. Builders: model on its own row, so long names fit.
+-          .when(Boolean(label), (el) => el.child(tag(label, label.builder ? null : model, t)))
+-          .when(Boolean(label?.builder) && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))
+-          // Builders have no HP/SP source, so no empty bars.
+-          .when(!label?.builder, (el) => el.child(bar("HP", hp, t.accent, t)).child(bar("SP", sp, t.solid, t))),
++          // Claude: model on the tag row, clicável para trocar modelo e nível. Builders: model on its own row.
++          .when(Boolean(label) && !isClaude(a) && !(a.app === "codex" && !mission), (el) => el.child(tag(label, label.builder && a.app !== "codex" ? null : model, t)))
++          .when(Boolean(label) && a.app === "codex" && !mission, (el) => el.child(
++            h_flex().id(`model-${a.address}`).w_full().min_w(0).cursor_pointer().tooltip("Trocar modelo e nível")
++              .on_click((_e, cx) => { cx.stop_propagation(); this.picking = this.picking === a.address ? null : a.address; cx.notify(); })
++              .child(tag(label, `${model ?? "modelo"} ▾`, t)),
++          ))
++          .when(Boolean(label) && isClaude(a) && !mission, (el) => el.child(
++            h_flex().id(`model-${a.address}`).w_full().min_w(0).cursor_pointer()
++              .on_click((_e, cx) => { cx.stop_propagation(); this.picking = this.picking === a.address ? null : a.address; cx.notify(); })
++              .child(tag(label, `${model ?? "modelo"} ▾`, t)),
++          ))
++          // Aba de missão: sem seletor; o nível segue a dificuldade e só a IA sobe (pedido mais aprofundado).
++          .when(Boolean(label) && isClaude(a) && Boolean(mission), (el) => el.child(
++            h_flex().id(`model-${a.address}`).w_full().min_w(0)
++              .tooltip(`Missão de dificuldade ${"★".repeat(mission?.dificuldade || 0) || "—"}: o modelo e o nível seguem a missão. Para trocar à vontade, use uma aba normal.`)
++              .child(tag(label, `${model ?? "modelo"} 🔒`, t)),
++          ))
++          .when((isClaude(a) || a.app === "codex") && !mission && this.picking === a.address, (el) => el.child(this.chooser(a, cache, t)))
++          .when(Boolean(label?.builder) && a.app !== "codex" && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))
++          // OpenCode não tem fonte de HP/SP (sem barras vazias); o Codex tem, via codex-limits.mjs.
++          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip))),
+       );
+   }
+ 
+--- a/lib.js
++++ b/lib.js
+@@ -186,8 +186,12 @@
+   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
+   return {
+     updatedAt,
+-    hp: pct(data.contextRemainingPct),
+-    sp: pct(data.fiveHourRemainingPct),
++    // HP: quanto sobra da semana (100 − % usado na janela de 7 dias). SP: disponível na janela de 5 horas.
++    hp: pct(data.weeklyUsedPct) === null ? null : 100 - data.weeklyUsedPct,
++    // Logo depois de renovar o Claude omite five_hour: janela nova, nada usado ainda.
++    sp: pct(data.fiveHourRemainingPct) ?? (pct(data.weeklyUsedPct) === null ? null : 100),
++    hpReset: resetAt(data.weeklyResetsAt),
++    spReset: resetAt(data.fiveHourResetsAt),
+     name: cleanName(data.sessionName),
+     model: cleanModel(data.model),
+     effort: cleanModel(data.effort),
+@@ -204,6 +208,21 @@
+ 
+ // 一條 HP/SP 條要畫的東西：沒有數字（或沒有時間戳）就顯示「—」且不填色；
+ // 過舊只加標記，數字照實顯示，不改寫成別的值。
++function resetAt(v) {
++  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
++}
++
++// Tempo até a janela renovar, curto: "2h10", "35min", "3d4h". null sem horário ou já passado.
++export function untilText(resetsAt, now) {
++  if (typeof resetsAt !== "number" || typeof now !== "number") return null;
++  const s = resetsAt - now;
++  if (!(s > 0)) return null;
++  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
++  if (d > 0) return `${d}d${h % 24}h`;
++  if (h > 0) return `${h}h${String(m % 60).padStart(2, "0")}`;
++  return `${Math.max(m, 1)}min`;
++}
++
+ export function gauge(value, updatedAt, now) {
+   const p = pct(value);
+   const at =

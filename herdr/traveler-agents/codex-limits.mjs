@@ -106,13 +106,30 @@ try {
 } catch {}
 // Sem o cache (o Codex só cria models_cache.json depois do login e da primeira conversa), usa ao menos o
 // modelo padrão do config.toml e o da sessão mais recente, para o cartão não ficar sem nada.
+let configToml = "";
+try { configToml = readFileSync(join(homedir(), ".codex", "config.toml"), "utf8"); } catch {}
+// Só o trecho antes da primeira [seção]: as chaves de topo valem para o Codex, as de seção não.
+const topo = configToml.split(/\r?\n\s*\[/)[0];
+const chave = (k) => topo.match(new RegExp(`^\\s*${k}\\s*=\\s*"([^"]+)"`, "m"))?.[1] ?? null;
 if (!models.length) {
   const extra = new Set();
-  try { const m = readFileSync(join(homedir(), ".codex", "config.toml"), "utf8").match(/^\s*model\s*=\s*"([^"]+)"/m); if (m) extra.add(m[1]); } catch {}
+  if (chave("model")) extra.add(chave("model"));
   if (atual?.model) extra.add(atual.model);
   models = [...extra];
 }
-if (!result && !atual) result = { updatedAt: null, hp: null, sp: null, model: null, effort: null, tokens: null, sessionFivePct: null, sessionWeekPct: null, models };
+if (!result && !atual) {
+  // Máquina sem sessão gravada: o cartão precisa de um resultado válido (updatedAt numérico) para mostrar o
+  // seletor. Modelo e nível padrão: config.toml; sem model, o primeiro da lista; sem effort, o padrão do modelo.
+  const model = chave("model") ?? models[0] ?? null;
+  let effort = chave("model_reasoning_effort");
+  if (!effort && model) {
+    try {
+      const cache = JSON.parse(readFileSync(join(homedir(), ".codex", "models_cache.json"), "utf8"));
+      effort = (cache.models ?? []).find((m) => m.slug === model)?.default_reasoning_level ?? null;
+    } catch {}
+  }
+  result = { updatedAt: Math.floor(Date.now() / 1000), hp: null, sp: null, model, effort, tokens: null, sessionFivePct: null, sessionWeekPct: null, models };
+}
 else if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, sessionFivePct: atual?.sessionFivePct ?? null, sessionWeekPct: atual?.sessionWeekPct ?? null, models });
 else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, tokens: atual.tokens, sessionFivePct: atual.sessionFivePct, sessionWeekPct: atual.sessionWeekPct, models };
 process.stdout.write(JSON.stringify(result));

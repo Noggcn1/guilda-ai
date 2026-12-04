@@ -28,3 +28,7 @@ No Claude Code, aponte a statusLine para o script (`~/.claude/settings.json`):
 "statusLine": { "type": "command", "command": "node \"<herdr-app>/mods/traveler-agents/statusline.mjs\"" }
 ```
 Se o HERDR atualizar o `traveler-agents`, reaplique o patch.
+
+O patch foi regenerado contra o herdr-traveler `c238029` (que já traz `watchFolder`/`watch()`); confira com `git apply --check -p1 traveler-agents.patch` dentro de `mods/traveler-agents`. O `.gitattributes` mantém o `.patch` em LF (com CRLF o `git apply` falha no Windows).
+
+O cartão do Codex não lê o arquivo de sessão do statusLine (que é do Claude), e sem sessão gravada o `codex-limits.mjs` usa o modelo e o nível do `config.toml` (ou o primeiro modelo do cache).

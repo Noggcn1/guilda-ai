@@ -1,18 +1,19 @@
+diff --git a/main.js b/main.js
+index f0e9905..14c3cf9 100644
 --- a/main.js
 +++ b/main.js
-@@ -2,16 +2,36 @@
+@@ -2,8 +2,8 @@
  // 只讀快取檔、不跑指令、不連網、不讀對話紀錄與憑證，沒有數字就不畫數字。
  import { View, div, image, svg } from "gpui-kit";
  import { h_flex, v_flex } from "gpui-base";
--import { agents, appHome, readTextFile, run, setAgentOrder, spaces, theme, window } from "herdr";
+-import { agents, appHome, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window } from "herdr";
 -import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames } from "./lib.js";
 +import { agents, appHome, exec, hc, notify, openOverlay, panes, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
 +import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames, untilText } from "./lib.js";
  
  const HOME = appHome();
-+const SESSIONS_DIR = `${HOME}/data/traveler/sessions`;
- const JOBS_FILE = `${HOME}/mods/traveler-agents/jobs.json`;
- const PIC = 72;
+ const SESSIONS_DIR = `${HOME}/data/traveler/sessions`;
+@@ -12,7 +12,26 @@ const PIC = 72;
  // Full-body sprites are 36x48 pixels at 4x: 72x96 points, two pixels per point on Retina.
  const SPRITE_W = 72;
  const SPRITE_H = 96;
@@ -40,7 +41,7 @@
  
  // 肖像：有全身動圖就畫 render 算好的那一格；否則配到職業畫肖像圖；沒配到退回程式圖示（單色用 svg、圖片用 image），都沒有就留空。
  function portrait(a, assigned, sprite, t) {
-@@ -27,29 +47,27 @@
+@@ -28,29 +47,27 @@ function portrait(a, assigned, sprite, t) {
  }
  
  // 一條 HP/SP 條：pct 為 null 就不填色、只顯示「—」；過舊的數字旁加「舊」並轉暗。
@@ -79,7 +80,7 @@
  }
  
  // Tag row: a small framed label, then "model · effort" when known.
-@@ -58,7 +76,7 @@
+@@ -59,7 +76,7 @@ function tag(label, model, t) {
    return h_flex()
      .w_full()
      .min_w(0)
@@ -88,7 +89,7 @@
      .gap(6)
      .items_center()
      .child(
-@@ -67,15 +85,43 @@
+@@ -68,15 +85,43 @@ function tag(label, model, t) {
          .px(5)
          .border(1)
          .border_color(color)
@@ -134,11 +135,10 @@
  }
  
  export default class Traveler extends View {
-@@ -86,18 +132,70 @@
-     this.started = Date.now();
+@@ -89,13 +134,20 @@ export default class Traveler extends View {
      this.nextFrame = null;
      this.seen = new Set();
-+    this.watching = false;
+     this.watching = false;
 +    this.codexAcct = null;
 +    this.missions = {};
      this.loadJobs(cx);
@@ -148,38 +148,18 @@
      this.load(cx);
 +    this.loadCodex(cx);
      this.loadRemote(cx);
-+    this.watch(cx);
-     cx.timer.every(60000, (cx) => {
+     this.watch(cx);
+     // 資料是數字，最多 30 秒看一次就夠；也讓「舊」標記自己出現，順便重試監看。
+     cx.timer.every(30000, (cx) => {
        this.load(cx);
 +      this.loadCodex(cx);
-+      this.watch(cx);
-       this.loadRemote(cx);
+       this.watch(cx);
+       // 遠端每 60 秒讀一次，跟 statusLine 的更新間隔一樣；遠端資料夾不能監看。
+       if (++this.tick % 2 === 0) this.loadRemote(cx);
+@@ -126,9 +178,28 @@ export default class Traveler extends View {
      });
    }
  
-+  // 監看快取資料夾：有變更就重讀。資料夾不存在或不被允許時結束迴圈，
-+  watch(cx) {
-+    if (this.watching) return;
-+    this.watching = true;
-+    cx.spawn(async (cx) => {
-+      let quick = 0;
-+      for (;;) {
-+        let changed;
-+        const started = Date.now();
-+        try {
-+          changed = await watchFolder(SESSIONS_DIR);
-+        } catch {
-+          break;
-+        }
-+        // 立刻回來又沒有任何變更，代表監看沒真的生效，也別讓它空轉。
-+        quick = Date.now() - started < 500 && (changed ?? []).length === 0 ? quick + 1 : 0;
-+        if (quick >= 3) break;
-+        this.load(cx);
-+      }
-+      this.watching = false;
-+    });
-+  }
-+
 +  loadMissions(cx) {
 +    cx.spawn(async (cx) => {
 +      const text = await readTextFile(MISSIONS_FILE).catch(() => null);
@@ -205,7 +185,7 @@
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -126,6 +224,23 @@
+@@ -157,6 +228,23 @@ export default class Traveler extends View {
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -229,7 +209,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +295,204 @@
+@@ -211,56 +299,206 @@ export default class Traveler extends View {
      return out;
    }
  
@@ -341,7 +321,9 @@
 -    // blocked 一眼看得出來：框線與狀態文字都用 t.blocked，蓋過 focused 的 t.accent。
 -    const frame = a.status === "blocked" ? t.blocked : a.focused ? t.accent : t.border;
 -    const statusColor = a.status === "blocked" ? t.blocked : t[a.status] ?? t.dim;
-+    const own = this.cache[a.address] ?? this.remote[a.address] ?? null;
++    // O Codex nunca grava statusLine: se um Claude já rodou neste mesmo terminal, o arquivo de sessão é dele,
++    // e o cartão do Codex herdaria o modelo e o HP/SP do Claude. Por isso o Codex não lê esse arquivo.
++    const own = a.app === "codex" ? null : this.cache[a.address] ?? this.remote[a.address] ?? null;
 +    // HP/SP são da conta: valem os números mais recentes de qualquer Claude desta máquina.
 +    // Modelo e nível continuam sendo os desta sessão.
 +    const acct = isClaude(a) ? this.account : a.app === "codex" && cachePath(HOME, a.address) !== null ? this.codexAcct : null;
@@ -457,9 +439,11 @@
    render(cx) {
      const t = theme();
      const list = agents();
+diff --git a/lib.js b/lib.js
+index 31c120b..0cb7ebb 100644
 --- a/lib.js
 +++ b/lib.js
-@@ -186,11 +186,18 @@
+@@ -186,11 +186,18 @@ export function parseCache(text) {
    if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
    return {
      updatedAt,
@@ -480,7 +464,7 @@
    };
  }
  
-@@ -204,6 +211,21 @@
+@@ -204,6 +211,21 @@ export function modelText(model, effort) {
  
  // 一條 HP/SP 條要畫的東西：沒有數字（或沒有時間戳）就顯示「—」且不填色；
  // 過舊只加標記，數字照實顯示，不改寫成別的值。

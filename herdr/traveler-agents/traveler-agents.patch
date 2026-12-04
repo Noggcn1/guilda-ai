@@ -6,7 +6,7 @@
  import { h_flex, v_flex } from "gpui-base";
 -import { agents, appHome, readTextFile, run, setAgentOrder, spaces, theme, window } from "herdr";
 -import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames } from "./lib.js";
-+import { agents, appHome, exec, hc, notify, panes, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
++import { agents, appHome, exec, hc, notify, openOverlay, panes, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
 +import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames, untilText } from "./lib.js";
  
  const HOME = appHome();
@@ -211,7 +211,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +277,230 @@
+@@ -180,56 +277,197 @@
      return out;
    }
  
@@ -390,7 +390,7 @@
 -            el.child(div().w_full().min_w(0).truncate().text_size(11).text_color(t.dim).child(cache.name)),
 +              .child(div().id(`book-${a.address}`).flex_none().text_size(14).cursor_pointer().tooltip(`Guia de modelos do ${a.app === "codex" ? "Codex" : "Claude"}`)
 +                .opacity(0.8).hover((s) => s.opacity(1))
-+                .on_click((_e, cx) => { cx.stop_propagation(); const app = a.app; globalThis.window.open_dialog(() => this.guide(app), { escape_dismissable: true, backdrop_dismissable: true }); })
++                .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "model-guide", kind: "dialog", width: 420, height: 400, props: { app: a.app } }); })
 +                .child("📖"))
 +              .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(a.tab_name || a.address))
 +              .child(div().flex_none().text_size(11).text_color(state.color).child(state.text)),
@@ -429,39 +429,6 @@
  
 +  // Guia rápido: qual modelo e nível usar (o mesmo da tabela "Dificuldade → modelo e fluxo" da guilda).
 +  // Fica acima dos personagens e pode ser recolhido (lembrado entre aberturas).
-+  // Guia de modelos da IA do personagem (Claude ou Codex), aberto numa janela modal pelo 📖.
-+  guide(app) {
-+    const t = theme();
-+    const codex = app === "codex";
-+    const cor = codex ? "#b39ddb" : t.accent;
-+    const linhas = codex
-+      ? [["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "low"],
-+         ["#7bc67b", "★★", "Simples: poucos arquivos", "low"],
-+         ["#f2c14e", "★★★", "Média: feature comum", "medium"],
-+         ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "high"]]
-+      : [["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "Haiku · low"],
-+         ["#7bc67b", "★★", "Simples: poucos arquivos", "Sonnet · low"],
-+         ["#f2c14e", "★★★", "Média: feature comum", "Sonnet · medium"],
-+         ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "Opus · high"]];
-+    const row = ([borda, estrelas, quando, uso]) => v_flex().w_full().gap(2).pl(8).py(4).border_l(3).border_color(borda)
-+      .child(h_flex().gap(8).items_center()
-+        .child(div().flex_none().w(64).text_size(14).text_color("#f2c14e").child(estrelas))
-+        .child(div().flex_1().text_size(14).font_semibold().text_color(cor).child(uso)))
-+      .child(div().text_size(12).text_color(t.dim).child(quando));
-+    return v_flex().w(380).gap(8).p(16).bg(t.surface).border(1).border_color(t.border).rounded(6).font_family(PICK_FONT)
-+      .text_color(t.foreground)
-+      .child(h_flex().w_full().items_center().gap(8)
-+        .child(div().flex_1().text_size(16).font_semibold().child(`📖 Guia de modelos · ${codex ? "Codex" : "Claude"}`))
-+        .child(div().id("guia-fechar").flex_none().px(8).py(2).cursor_pointer().text_size(14).text_color(t.dim)
-+          .hover((st) => st.text_color(t.foreground)).tooltip("Fechar (Esc)")
-+          .on_click(() => globalThis.window.close_dialog()).child("✕")))
-+      .children(linhas.map(row))
-+      .child(div().pt(4).text_size(12).text_color(t.dim).child(codex
-+        ? "Menos token: low < medium < high < xhigh. Troque no seletor do cartão (reabre o Codex)."
-+        : "Menos token: Haiku < Sonnet < Opus · low < medium < high. Troque no seletor do cartão."))
-+      .child(div().text_size(12).text_color(t.dim).child("Abas de missão já abrem no nível certo (🔒)."));
-+  }
-+
    render(cx) {
      const t = theme();
      const list = agents();

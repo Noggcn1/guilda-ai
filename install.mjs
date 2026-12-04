@@ -43,7 +43,7 @@ console.log(`Base pronta em: ${base}`);
 if (herdr) {
   const esc = (s) => JSON.stringify(s).slice(1, -1); // vale dentro de "..." em JS
   // Mods: guild-menu (Salão da Guilda) e skills-menu (Grimório de Skills).
-  for (const mod of ["guild-menu", "skills-menu", "lab-menu"]) {
+  for (const mod of ["guild-menu", "skills-menu", "lab-menu", "model-guide"]) {
     const destino = join(herdr, "mods", mod);
     mkdirSync(destino, { recursive: true });
     // Copia também subpastas (por exemplo art/, com as peças do fundo do salão).

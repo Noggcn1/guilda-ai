@@ -149,7 +149,13 @@ export default class Salao extends View {
     const nome = tabName(task);
     const tab = this.missionTab(task);
     if (!tab) {
-      notify({ title: "Abra a central primeiro", body: `Use 🏰 Central na missão "${task.titulo}": as threads abrem embaixo dela.`, level: "info" });
+      // Sem central: pede a IA da central (ela só nasce quando você manda) e guarda a thread
+      // para abrir embaixo assim que a central aparecer.
+      this.pendingThread = { file: task.file, th, agent, novo };
+      this.expanded.add(task.file);
+      this.delegating = { file: task.file, mode: "campanha" };
+      notify({ title: "Escolha a IA da central", body: `A thread abre embaixo da central de "${task.titulo}" assim que ela abrir.`, level: "info" });
+      cx.notify();
       return;
     }
     const ids = this.threadIds(task);
@@ -278,8 +284,19 @@ export default class Salao extends View {
   }
 
   // Abre uma aba na sede da guilda com a IA já recebendo a missão (ela segue o AGENTS.md).
-  delegate(task, agent) {
+  delegate(task, agent, cx) {
     this.delegating = null;
+    // Thread clicada antes de existir a central: abre embaixo quando a central aparecer.
+    const pend = this.pendingThread?.file === task.file ? this.pendingThread : null;
+    this.pendingThread = null;
+    if (pend && cx) {
+      const esperar = (tries, cx) => {
+        if (this.missionTab(task)) cx.timer.after(800, (cx) => this.openThread(task, pend.th, pend.agent, pend.novo, cx));
+        else if (tries > 0) cx.timer.after(500, (cx) => esperar(tries - 1, cx));
+        else notify({ title: "A central demorou para abrir", body: "Clique na thread de novo quando a central aparecer.", level: "info" });
+      };
+      cx.timer.after(500, (cx) => esperar(40, cx));
+    }
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads: cada uma roda num terminal abaixo deste, aberto pelo painel.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
@@ -530,7 +547,7 @@ export default class Salao extends View {
     const go = mode === "mapa" ? (a) => this.map(task, a)
       : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx)
       : mode === "thread" ? (a, cx) => { this.delegating = null; this.openThread(task, { n: (task.threads || 0) + 1, foco: "" }, a, true, cx); cx.notify(); }
-      : (a) => this.delegate(task, a);
+      : (a, cx) => this.delegate(task, a, cx);
     const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : mode === "thread" ? "Nova thread com:" : dungeon ? "Central com:" : "Herói:";
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(26).pr(8).pb(6).gap(6).items_center().flex_wrap()
       .child(div().text_size(14).text_color(t.dim).child(label))

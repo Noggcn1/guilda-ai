@@ -110,7 +110,7 @@ export default class Salao extends View {
     catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
     await this.subirNivel().catch(() => {});
     this.reg = (await this.lerMissoes()).m;
-    this.relatar();
+    await this.relatar().catch(() => {});
   }
 
   // ---- Dungeon: a central coordena; cada thread tem a sua IA, nível e terminal ----
@@ -203,7 +203,21 @@ export default class Salao extends View {
 
   // Thread que acabou de ser concluída: avisa a central (se aberta) com o relatório, para ela
   // atualizar o panorama. Na primeira leitura só memoriza os estados.
-  relatar() {
+  // Gasto da thread (Claude: cache da statusLine do terminal dela): "gastou 3,5% da janela de 5h · 120 mil tokens".
+  async gastoThread(task, th) {
+    const id = this.reg?.[this.threadKey(task, th.n)]?.terminal;
+    if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return "";
+    const txt = await readTextFile(`${appHome()}/data/traveler/sessions/${id}.json`).catch(() => null);
+    let d = null;
+    try { d = JSON.parse(txt); } catch {}
+    if (!d) return "";
+    const p = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+    const tk = typeof d.tokens === "number" ? (d.tokens < 1e6 ? `${p(d.tokens / 1000)} mil tokens` : `${p(d.tokens / 1e6)} mi tokens`) : "";
+    const pc = typeof d.sessionFivePct === "number" ? `gastou ${p(d.sessionFivePct)}% da janela de 5h` : "";
+    return [pc, tk].filter(Boolean).join(" · ");
+  }
+
+  async relatar() {
     const atual = {};
     for (const s of ["pendentes", "em-andamento", "concluidas"]) for (const task of this.board?.[s] ?? []) {
       for (const th of task.lista ?? []) atual[`${task.file}#${th.n}`] = { task, th };
@@ -214,8 +228,9 @@ export default class Salao extends View {
     for (const [k, { task, th }] of Object.entries(atual)) {
       if (th.estado !== "concluida" || antes[k] === undefined || antes[k] === "concluida") continue;
       const central = this.centralPane(task);
-      notify({ title: `🏆 Thread ${th.n} conquistada`, body: `${task.titulo}: ${th.foco}${central ? " · relatório enviado à central" : ""}`, level: "success" });
-      if (central) hc(["send", central.terminal, `Relatório: a thread ${th.n} ("${th.foco}") foi concluída. Leia o relatório dela no Andamento de tarefas/${task.status}/${task.file} e atualize o panorama (Andamento e Próximo passo).`]).catch(() => {});
+      const gasto = await this.gastoThread(task, th).catch(() => "");
+      notify({ title: `🏆 Thread ${th.n} conquistada`, body: `${task.titulo}: ${th.foco}${gasto ? ` · ${gasto}` : ""}${central ? " · relatório enviado à central" : ""}`, level: "success" });
+      if (central) hc(["send", central.terminal, `Relatório: a thread ${th.n} ("${th.foco}") foi concluída${gasto ? ` (${gasto})` : ""}. Leia o relatório dela no Andamento de tarefas/${task.status}/${task.file} e atualize o panorama (Andamento e Próximo passo).`]).catch(() => {});
     }
   }
 

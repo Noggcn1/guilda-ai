@@ -79,7 +79,22 @@ for (const f of files.slice(0, 5)) {
         if (!lines[k].includes('"token_count"')) continue;
         try { const v = JSON.parse(lines[k])?.payload?.info?.total_token_usage?.total_tokens; if (typeof v === "number") tokens = v; } catch {}
       }
-      atual = { at, model: typeof p.model === "string" ? p.model : null, effort: typeof effort === "string" ? effort : null, tokens };
+      // Quanto % das janelas esta sessão gastou: soma as subidas do "% usado" ao longo do arquivo
+      // (janela que renovou conta desde zero).
+      const gasto = { five: { acc: 0, used: null, reset: null }, week: { acc: 0, used: null, reset: null } };
+      for (const ln of lines) {
+        if (!ln.includes('"rate_limits"')) continue;
+        let r;
+        try { r = JSON.parse(ln)?.payload?.rate_limits; } catch { continue; }
+        for (const [k, w] of [["five", r?.primary], ["week", r?.secondary]]) {
+          if (typeof w?.used_percent !== "number") continue;
+          const g = gasto[k];
+          if (g.used !== null) g.acc += g.reset === w.resets_at ? Math.max(0, w.used_percent - g.used) : w.used_percent;
+          g.used = w.used_percent; g.reset = w.resets_at;
+        }
+      }
+      const r1 = (v) => Math.round(v * 10) / 10;
+      atual = { at, model: typeof p.model === "string" ? p.model : null, effort: typeof effort === "string" ? effort : null, tokens, sessionFivePct: r1(gasto.five.acc), sessionWeekPct: r1(gasto.week.acc) };
     }
     break;
   }
@@ -89,6 +104,6 @@ try {
   const cache = JSON.parse(readFileSync(join(homedir(), ".codex", "models_cache.json"), "utf8"));
   models = (cache.models ?? []).filter((m) => m.visibility === "list" && typeof m.slug === "string").map((m) => m.slug);
 } catch {}
-if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, models });
-else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, tokens: atual.tokens, models };
+if (result) Object.assign(result, { model: atual?.model ?? null, effort: atual?.effort ?? null, tokens: atual?.tokens ?? null, sessionFivePct: atual?.sessionFivePct ?? null, sessionWeekPct: atual?.sessionWeekPct ?? null, models });
+else if (atual) result = { updatedAt: Math.floor(atual.at / 1000), hp: null, sp: null, model: atual.model, effort: atual.effort, tokens: atual.tokens, sessionFivePct: atual.sessionFivePct, sessionWeekPct: atual.sessionWeekPct, models };
 process.stdout.write(JSON.stringify(result));

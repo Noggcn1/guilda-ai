@@ -8,7 +8,7 @@ import { agents, appHome, exec, run, theme, checking, notify } from "herdr";
 // Nome da aba que a guilda abre para uma missão (serve para achar a IA que já está nela).
 const tabName = (task) => [...task.titulo].slice(0, 24).join("");
 
-const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal (prompt)
+const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const BOARD = `${HOME}/mods/guild-menu/board.mjs`;
 const BG = "mods/guild-menu/bg.svg";
@@ -302,7 +302,7 @@ export default class Salao extends View {
   render(cx) {
     const t = theme();
     const body = this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o salão…")] : this.boardRows(t);
-    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(15).text_color(t.foreground).bg(t.chrome)
+    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(image(BG).absolute().inset_0().size_full().opacity(0.55))
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("⚔ Salão da Guilda"))

@@ -120,6 +120,8 @@ registro de trabalho; o código e a documentação do projeto sobem apenas no re
 - Quando a pessoa pedir uma atualização de **design, regra do HERDR ou lógica da guilda**,
   atualize os dois: a lógica genérica na skill (e copie `AGENTS.md` para
   `skill/template/`), os dados e o `AGENTS.md` real na base. Depois faça commit e push de ambos.
+- Commits e pull requests saem só em nome da pessoa: nenhuma IA (Claude, Codex ou outra) entra
+  como autora ou coautora. Não adicione `Co-Authored-By`, “Generated with” nem assinatura de IA.
 
 ## Skills (central da guilda)
 

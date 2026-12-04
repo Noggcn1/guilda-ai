@@ -6,7 +6,7 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { appHome, exec, theme, checking, notify } from "herdr";
 
-const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal
+const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const SYNC = `${HOME}/mods/skills-menu/sync.mjs`;
 const SHARE = `${HOME}/mods/skills-menu/share.mjs`;
@@ -205,7 +205,7 @@ export default class Grimorio extends View {
          ...(list.length > this.shown ? [div().id("sk-more").flex_none().px(14).py(6).text_size(14).text_color(t.accent).cursor_pointer()
            .on_click((_e, cx) => { this.shown += PAGE; cx.notify(); }).child(`ver mais (${list.length - this.shown})`)] : []),
          ...(!list.length ? [div().px(14).py(6).text_size(14).text_color(t.dim).child("Nenhuma skill encontrada.")] : [])];
-    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(15).text_color(t.foreground).bg(t.chrome)
+    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(image(BG).absolute().inset_0().size_full().opacity(0.55))
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("📖 Grimório de Skills"))

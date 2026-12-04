@@ -6,7 +6,7 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { appHome, exec, run, theme, checking, notify } from "herdr";
 
-const FONT = "PxPlus IBM VGA 8x16"; // a fonte do terminal
+const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const LAB = `${HOME}/mods/lab-menu/lab.mjs`;
 const BG = "mods/lab-menu/bg.svg";
@@ -165,7 +165,7 @@ export default class Laboratorio extends View {
       : [form,
          div().flex_none().px(10).pt(10).pb(4).text_size(13).text_color(t.dim).child(`RASCUNHOS (${list.length})`),
          ...(list.length ? list.flatMap((d) => this.draftRow(d, t)) : [div().px(14).py(4).text_size(14).text_color(t.dim).child("Nenhuma criação ainda.")])];
-    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(15).text_color(t.foreground).bg(t.chrome)
+    return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(image(BG).absolute().inset_0().size_full().opacity(0.55))
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("⚗ Laboratório do Alquimista"))

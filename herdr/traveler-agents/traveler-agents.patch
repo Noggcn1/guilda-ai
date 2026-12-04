@@ -88,7 +88,7 @@
      .gap(6)
      .items_center()
      .child(
-@@ -67,15 +85,28 @@
+@@ -67,15 +85,34 @@
          .px(5)
          .border(1)
          .border_color(color)
@@ -113,13 +113,19 @@
 +const PICK_FONT = "Cascadia Mono";
 +const isClaude = (a) => typeof a.app === "string" && a.app.startsWith("claude");
 +
++// Nível que a guilda usa para a dificuldade da missão (mesma tabela do Salão: ★★ low, ★★★ medium, ★★★★+ high).
++function missionEffort(m) {
++  const d = m?.dificuldade || 0;
++  return !d ? "padrão" : d <= 2 ? "low" : d === 3 ? "medium" : "high";
++}
++
  function modelLine(model, t) {
 -  return div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(model);
 +  return div().flex_1().min_w(0).truncate().font_family(PICK_FONT).text_size(13).text_color(t.foreground).child(model);
  }
  
  export default class Traveler extends View {
-@@ -86,18 +117,67 @@
+@@ -86,18 +123,67 @@
      this.started = Date.now();
      this.nextFrame = null;
      this.seen = new Set();
@@ -187,7 +193,7 @@
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -126,6 +206,23 @@
+@@ -126,6 +212,23 @@
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -211,7 +217,7 @@
        cx.notify();
      });
    }
-@@ -180,56 +277,197 @@
+@@ -180,56 +283,197 @@
      return out;
    }
  
@@ -403,7 +409,7 @@
 -          // Builders have no HP/SP source, so no empty bars.
 -          .when(!label?.builder, (el) => el.child(bar("HP", hp, t.accent, t)).child(bar("SP", sp, t.solid, t))),
 +          // Claude: model on the tag row, clicável para trocar modelo e nível. Builders: model on its own row.
-+          .when(Boolean(label) && !isClaude(a) && !(a.app === "codex" && !mission), (el) => el.child(tag(label, label.builder && a.app !== "codex" ? null : model, t)))
++          .when(Boolean(label) && !isClaude(a) && a.app !== "codex", (el) => el.child(tag(label, label.builder && a.app !== "codex" ? null : model, t)))
 +          .when(Boolean(label) && a.app === "codex" && !mission, (el) => el.child(
 +            h_flex().id(`model-${a.address}`).w_full().min_w(0).cursor_pointer().tooltip("Trocar modelo e nível")
 +              .on_click((_e, cx) => { cx.stop_propagation(); this.picking = this.picking === a.address ? null : a.address; cx.notify(); })
@@ -415,10 +421,10 @@
 +              .child(tag(label, `${model ?? "modelo"} ▾`, t)),
 +          ))
 +          // Aba de missão: sem seletor; o nível segue a dificuldade e só a IA sobe (pedido mais aprofundado).
-+          .when(Boolean(label) && isClaude(a) && Boolean(mission), (el) => el.child(
++          .when(Boolean(label) && (isClaude(a) || a.app === "codex") && Boolean(mission), (el) => el.child(
 +            h_flex().id(`model-${a.address}`).w_full().min_w(0)
 +              .tooltip(`Missão de dificuldade ${"★".repeat(mission?.dificuldade || 0) || "—"}: o modelo e o nível seguem a missão. Para trocar à vontade, use uma aba normal.`)
-+              .child(tag(label, `${model ?? "modelo"} 🔒`, t)),
++              .child(tag(label, a.app === "codex" ? `nível ${missionEffort(mission)} 🔒` : `${model ?? "modelo"} 🔒`, t)),
 +          ))
 +          .when((isClaude(a) || a.app === "codex") && !mission && this.picking === a.address, (el) => el.child(this.chooser(a, cache, t)))
 +          .when(Boolean(label?.builder) && a.app !== "codex" && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))

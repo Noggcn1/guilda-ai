@@ -49,7 +49,10 @@ if (herdr) {
     // Copia também subpastas (por exemplo art/, com as peças do fundo do salão).
     const copiar = (de, para) => {
       mkdirSync(para, { recursive: true });
-      for (const e of readdirSync(de, { withFileTypes: true })) {
+      // mod.json antes de tudo: pasta de mod nova sem mod.json o HERDR encaixa sozinho no layout aberto.
+      const itens = readdirSync(de, { withFileTypes: true })
+        .sort((a, b) => (b.name === "mod.json") - (a.name === "mod.json"));
+      for (const e of itens) {
         if (e.isDirectory()) { copiar(join(de, e.name), join(para, e.name)); continue; }
         let t = readFileSync(join(de, e.name), "utf8");
         t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));

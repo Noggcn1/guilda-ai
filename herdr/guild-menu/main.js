@@ -121,8 +121,8 @@ export default class Salao extends View {
     const tam = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
     const dia = (sec) => new Date(sec * 1000).toLocaleDateString("pt-BR");
     const rows = [
-      h_flex().flex_none().px(12).py(4).gap(8).items_center()
-        .child(div().flex_1().text_size(13).text_color(t.dim).child("Documentos que as IAs geraram, por missão. Clique para abrir."))
+      h_flex().flex_none().mx(8).px(8).py(4).gap(8).items_center().rounded(3).bg(`${t.background}e6`)
+        .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.dim).child("Documentos que as IAs geraram, por missão. Clique para abrir."))
         .child(this.chip("docs-back", "← Quadro", false, t, (cx) => this.toggleDocs(cx)))
         .child(this.chip("docs-reload", "↻", false, t, (cx) => cx.spawn(async (cx) => { await this.loadDocs(); cx.notify(); })))
         .child(this.chip("docs-folder", "📂 Pasta", false, t, () => this.openPath(this.docs.raiz))),
@@ -131,7 +131,7 @@ export default class Salao extends View {
     for (const g of grupos) {
       const aberto = !this.docsClosed.has(g.pasta);
       rows.push(h_flex().id(`docg-${g.pasta}`).flex_none().mx(8).px(8).h(32).gap(8).items_center().rounded(3).cursor_pointer()
-        .bg(`${t.background}99`).hover((el) => el.bg(t.hover))
+        .bg(`${t.background}e6`).hover((el) => el.bg(t.hover))
         .on_click((_e, cx) => { cx.stop_propagation(); this.docsClosed.has(g.pasta) ? this.docsClosed.delete(g.pasta) : this.docsClosed.add(g.pasta); cx.notify(); })
         .child(div().flex_none().w(14).text_size(12).text_color(t.dim).child(aberto ? "▾" : "▸"))
         .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(t.foreground).child(g.titulo))
@@ -139,11 +139,14 @@ export default class Salao extends View {
       if (!aberto) continue;
       for (const f of g.arquivos) {
         rows.push(h_flex().id(`doc-${f.caminho}`).flex_none().ml(30).mr(8).px(8).h(30).gap(8).items_center().rounded(3).cursor_pointer()
-          .hover((el) => el.bg(t.hover)).tooltip(f.caminho)
+          .bg(`${t.background}d9`).hover((el) => el.bg(t.hover)).tooltip(f.caminho)
           .on_click((_e, cx) => { cx.stop_propagation(); this.openPath(f.caminho); })
           .child(div().flex_none().text_size(15).child(ICON[f.ext] ?? "📄"))
           .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(f.nome))
-          .child(div().flex_none().text_size(11).text_color(t.dim).child(`${tam(f.tamanho)} · ${dia(f.mtime)}`)));
+          .child(div().flex_none().text_size(11).text_color(t.dim).child(`${tam(f.tamanho)} · ${dia(f.mtime)}`))
+          .child(div().id(`docr-${f.caminho}`).flex_none().px(4).rounded(3).text_size(13).text_color(t.dim).tooltip("Mostrar o arquivo na pasta")
+            .hover((el) => el.bg(t.hover).text_color(t.foreground))
+            .on_click((_e, cx) => { cx.stop_propagation(); this.revealPath(f.caminho); }).child("📂")));
       }
     }
     return rows;
@@ -433,6 +436,34 @@ export default class Salao extends View {
     exec(win ? "explorer" : "xdg-open", [path]).catch(() => {});
   }
 
+  // Abre a pasta do arquivo com ele selecionado (Windows); nos outros sistemas abre a pasta que o contém.
+  revealPath(path) {
+    if (typeof path !== "string" || !path.startsWith(GUILDA)) return;
+    const win = typeof process !== "undefined" ? process.platform === "win32" : true;
+    if (win) exec("explorer", ["/select," + path.replace(/\//g, "\\")]).catch(() => {});
+    else exec("xdg-open", [path.replace(/[\\/][^\\/]*$/, "")]).catch(() => {});
+  }
+
+  // Maximizar/recolher tudo: no quadro, as colunas; nos documentos, os grupos por missão.
+  tudoAberto() {
+    return this.view === "docs"
+      ? (this.docs?.grupos ?? []).every((g) => !this.docsClosed.has(g.pasta))
+      : COLUMNS.every((c) => this.open.has(c.id));
+  }
+
+  toggleAll(cx) {
+    if (this.view === "docs") {
+      const pastas = (this.docs?.grupos ?? []).map((g) => g.pasta);
+      const tudoAberto = pastas.every((p) => !this.docsClosed.has(p));
+      this.docsClosed = new Set(tudoAberto ? pastas : []);
+    } else {
+      const tudo = COLUMNS.every((c) => this.open.has(c.id));
+      this.open = new Set(tudo ? [] : COLUMNS.map((c) => c.id));
+      try { localStorage.setItem("recolhidos", JSON.stringify([...this.open])); } catch {}
+    }
+    cx.notify();
+  }
+
   toggle(key, cx) {
     this.open.has(key) ? this.open.delete(key) : this.open.add(key);
     try { localStorage.setItem("recolhidos", JSON.stringify([...this.open])); } catch {}
@@ -654,16 +685,10 @@ export default class Salao extends View {
           .hover((el) => el.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.toggleDocs(cx); }).child("📜"))
         .child(div().id("board-all").flex_none().px(5).rounded(3).text_size(15).text_color(t.dim)
-          .tooltip(COLUMNS.every((c) => this.open.has(c.id)) ? "Mostrar todas as missões" : "Ocultar todas as missões")
+          .tooltip(this.tudoAberto() ? (this.view === "docs" ? "Recolher todas as missões dos documentos" : "Ocultar todas as missões") : (this.view === "docs" ? "Expandir todas as missões dos documentos" : "Mostrar todas as missões"))
           .hover((el) => el.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            const tudo = COLUMNS.every((c) => this.open.has(c.id));
-            this.open = new Set(tudo ? [] : COLUMNS.map((c) => c.id));
-            try { localStorage.setItem("recolhidos", JSON.stringify([...this.open])); } catch {}
-            cx.notify();
-          })
-          .child(COLUMNS.every((c) => this.open.has(c.id)) ? "⊞" : "⊟"))
+          .on_click((_e, cx) => { cx.stop_propagation(); this.toggleAll(cx); })
+          .child(this.tudoAberto() ? "⊞" : "⊟"))
         .child(div().id("board-folder").flex_none().px(5).rounded(3).text_size(16).text_color(t.dim).tooltip(`Abrir a pasta da guilda (${GUILDA})`)
           .hover((el) => el.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.openPath(GUILDA); }).child("📂")))

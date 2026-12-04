@@ -545,8 +545,9 @@ export default class Salao extends View {
       : [act("delegate", "⚔ Herói", "Enviar um herói (IA)", menu("campanha"))];
     const actions = task.status === "pendentes"
       ? [act("map", "🗺 Mapear", "Mapear com uma IA (reunir contexto antes da campanha)", menu("mapa")),
-         ...heroi,
-         act("start", "▶ Partir", "Partir em campanha", (cx) => this.moveBoard(task.file, "em-andamento", cx))]
+         // Um botão só: abre a IA, que move a missão para a campanha (antes eram Herói e Partir).
+         dungeon ? heroi[0]
+           : act("delegate", "⚔ Iniciar jornada", "Escolher a IA e começar a missão (ela vai para Em campanha)", menu("campanha"))]
       : task.status === "em-andamento"
         ? [...heroi,
            act("back", "↩ Voltar", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
@@ -582,7 +583,7 @@ export default class Salao extends View {
     const go = mode === "mapa" ? (a) => this.map(task, a)
       : mode === "reabrir" ? (a, cx) => this.reopenWith(task, a, cx)
       : (a, cx) => this.delegate(task, a, cx);
-    const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : dungeon ? "Central com:" : "Herói:";
+    const label = mode === "mapa" ? "Mapear com:" : mode === "reabrir" ? "Reabrir com qual IA?" : dungeon ? "Central com:" : task.status === "pendentes" ? "Iniciar jornada com:" : "Herói:";
     return [...rows, h_flex().id(`deleg-${task.file}`).flex_none().pl(26).pr(8).pb(6).gap(6).items_center().flex_wrap()
       .child(div().text_size(14).text_color(t.dim).child(label))
       .child(this.chip(`dc-${task.file}`, "Claude", false, t, (cx) => go("claude", cx)))

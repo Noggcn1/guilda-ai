@@ -70,10 +70,22 @@ function skillsIn(root, meta) {
 }
 
 // Plugins instalados: <raiz>/<marketplace>/<plugin>/<versão>/skills/<skill>/SKILL.md
+// Nome legível do plugin (alguns vêm com id, como "app-6a62…"): displayName do manifesto, se houver.
+function pluginName(dir, id) {
+  for (const f of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
+    try {
+      const m = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      const n = m?.interface?.displayName ?? m?.displayName;
+      if (typeof n === "string" && n.trim()) return n.trim();
+    } catch {}
+  }
+  return id;
+}
+
 function pluginSkills(root, ai) {
   for (const market of dirs(root)) for (const plugin of dirs(join(root, market))) {
     const versions = dirs(join(root, market, plugin)).sort();
-    for (const v of versions.slice(-1)) skillsIn(join(root, market, plugin, v, "skills"), { ai, origem: "plugin", plugin });
+    for (const v of versions.slice(-1)) skillsIn(join(root, market, plugin, v, "skills"), { ai, origem: "plugin", plugin: pluginName(join(root, market, plugin, v), plugin) });
   }
 }
 

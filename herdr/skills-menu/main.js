@@ -13,7 +13,6 @@ const SYNC = `${HOME}/mods/skills-menu/sync.mjs`;
 const SHARE = `${HOME}/mods/skills-menu/share.mjs`;
 const BG = "mods/skills-menu/bg.svg";
 const PAGE = 30;
-const SHORT = 110;
 
 // Cor de cada IA (bright, para o fundo escuro).
 const AIS = {
@@ -46,10 +45,12 @@ export default class Grimorio extends View {
     this.loading = true;
     this.error = null;
     this.filter = "all";
-    this.shown = PAGE;
+    this.shown = {};
     this.open = new Set();
+    // Grupos abertos (por plugin/origem), lembrados entre aberturas. Começam fechados.
+    try { this.groups = new Set(JSON.parse(localStorage.getItem("grupos") || "[]")); } catch { this.groups = new Set(); }
     this.search = InputState.new({ placeholder: "Buscar skill… (nome ou descrição)" });
-    this.search.on("change", (_e, cx) => { this.shown = PAGE; cx.notify(); });
+    this.search.on("change", (_e, cx) => { this.shown = {}; cx.notify(); });
     if (checking()) { this.loading = false; return; }
     this.scan(cx);
     // Relê a cada minuto. Só com a central automática ligada (opcional, por máquina) as skills novas
@@ -149,64 +150,100 @@ export default class Grimorio extends View {
 
   chip(f, t) {
     const on = this.filter === f.id;
-    return div().id(`f-${f.id}`).flex_none().px(8).h(28).flex().items_center().rounded(4).border(1).text_size(14).cursor_pointer()
+    return div().id(`f-${f.id}`).flex_none().px(7).h(24).flex().items_center().rounded(4).border(1).text_size(12).cursor_pointer()
       .border_color(on ? t.accent : t.border).text_color(on ? "#10101a" : t.foreground).bg(on ? t.accent : `${t.background}99`)
-      .on_click((_e, cx) => { this.filter = f.id; this.shown = PAGE; cx.notify(); })
+      .on_click((_e, cx) => { this.filter = f.id; this.shown = {}; cx.notify(); })
       .child(`${f.label} ${this.count(f.id)}`);
   }
 
+  // Grupo de cada skill: o plugin de onde vem, a central da guilda ou as pessoais de cada IA.
+  groupOf(s) {
+    if (s.origem === "plugin") return { key: `p:${s.plugin}`, icon: "🧩", title: s.plugin, order: 2 };
+    if (s.central) return { key: "central", icon: "📚", title: "Central da guilda", order: 0 };
+    const ai = AIS[s.ai] ?? AIS.agents;
+    return { key: `pess:${s.ai}`, icon: "✋", title: `Pessoais · ${ai.label}`, order: 1 };
+  }
+
+  toggleGroup(key, cx) {
+    this.groups.has(key) ? this.groups.delete(key) : this.groups.add(key);
+    try { localStorage.setItem("grupos", JSON.stringify([...this.groups])); } catch {}
+    cx.notify();
+  }
+
+  group(g, items, t, forceOpen) {
+    const open = forceOpen || this.groups.has(g.key);
+    const ais = [...new Set(items.map((s) => s.ai))].map((k) => AIS[k] ?? AIS.agents);
+    const limit = this.shown[g.key] ?? PAGE;
+    return v_flex().id(`g-${g.key}`).flex_none().mx(10).mb(6).rounded(4).border(1).border_color(open ? `${t.accent}aa` : t.border)
+      .bg(`${t.background}dd`)
+      .child(h_flex().id(`gh-${g.key}`).h(34).px(10).gap(8).items_center().cursor_pointer().hover((e) => e.bg(t.hover))
+        .on_click((_e, cx) => this.toggleGroup(g.key, cx))
+        .child(div().flex_none().w(12).text_size(12).text_color(t.dim).child(open ? "▾" : "▸"))
+        .child(div().flex_none().text_size(15).child(g.icon))
+        .child(div().flex_1().min_w(0).truncate().text_size(15).text_color(t.foreground).child(g.title))
+        .children(ais.map((ai) => div().flex_none().w(8).h(8).rounded(4).bg(ai.color)))
+        .child(div().flex_none().px(6).rounded(3).bg(`${t.accent}33`).text_size(12).text_color(t.accent).child(String(items.length))))
+      .when(open, (el) => el.child(v_flex().pb(4).border_t(1).border_color(t.border)
+        .children(items.slice(0, limit).map((s) => this.row(s, t)))
+        .when(items.length > limit, (el) => el.child(div().id(`more-${g.key}`).px(14).py(4).text_size(12).text_color(t.accent).cursor_pointer()
+          .on_click((_e, cx) => { cx.stop_propagation(); this.shown[g.key] = limit + PAGE; cx.notify(); }).child(`ver mais (${items.length - limit})`)))));
+  }
+
+  // Linha curta: IA, nome e ícones de estado. Ao clicar abre descrição, compatibilidade e ações.
   row(s, t) {
     const key = `${s.ai}-${s.path}`;
     const opened = this.open.has(key);
     const ai = AIS[s.ai] ?? AIS.agents;
-    const origem = s.origem === "plugin" ? `plugin ${s.plugin}` : s.origem;
     const target = this.shareTarget(s);
     const desativada = s.estado === "desativada";
     const comp = COMPAT[s.portabilidade] ?? COMPAT.universal;
-    comp.tip = s.portabilidade === "universal" ? comp.tipBase : `${comp.tipBase}: ${s.sinais.join(", ")}`;
-    const desc = opened || s.description.length <= SHORT ? s.description : `${s.description.slice(0, SHORT).trimEnd()}…`;
-    return v_flex().id(`sk-${key}`).flex_none().mx(10).mb(5).px(10).py(6).gap(4).rounded(4).border(1).border_color(`${ai.color}88`)
-      .bg(`${t.background}cc`).cursor_pointer()
-      .on_click((_e, cx) => { opened ? this.open.delete(key) : this.open.add(key); cx.notify(); })
-      .child(h_flex().gap(8).items_center()
-        .child(div().flex_1().min_w(0).truncate().text_size(16).text_color(ai.color).child(s.name))
-        .child(div().flex_none().text_size(13).text_color(t.dim).child(opened ? "▾" : "▸")))
-      .child(h_flex().gap(6).items_center().flex_wrap()
-        .child(this.badge(ai.label, ai.color, true))
-        .child(this.badge(origem, t.dim, false, s.central ? { id: `or-${key}`, tip: "Guardada na central da guilda (base privada); as IAs usam links para ela" } : {}))
-        .when(s.central, (el) => el.child(this.badge("📚 central", "#d9b36a", false)))
-        .when(Boolean(s.estado), (el) => el
-          .child(this.badge(desativada ? "Desativada" : "Ativa", t.dim, false))
-          .child(this.badge(desativada ? "Reativar" : "Desativar", ai.color, false, {
-            id: `toggle-${key}`,
-            tip: `${desativada ? "Reativa" : "Desativa"} a skill no ${ai.label}`,
-            onClick: (cx) => this.scan(cx, true, [desativada ? "--reativar" : "--desativar", s.nomeCentral, s.ai]),
-          })))
-        // Ao lado da origem: o botão de compartilhar; depois do clique vira "compartilhada".
-        // Skill ⚠ da central fica pendente até você aprovar aqui.
-        .when(Boolean(target), (el) => el.child(this.badge(`${s.central && s.portabilidade !== "universal" ? "⏳ aprovar no" : "⇄ usar no"} ${AIS[target]?.label}`, AIS[target]?.color, true, {
-          id: `sh-${key}`, tip: s.central ? (s.portabilidade === "universal" ? "Cria o link na outra IA" : "Usa recursos de uma IA só: aprove para criar o link na outra IA") : s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA",
-          onClick: (cx) => this.share(s, target, cx) })))
-        .when(s.shared, (el) => el.child(this.badge("⇄ compartilhada", SHARED, false))))
-      // Dá para usar nas duas IAs? Heurística pelos sinais encontrados no SKILL.md.
-      .child(this.badge(comp.text, comp.color, false, { id: `cp-${key}`, tip: comp.tip }))
-      .child(div().text_size(13).text_color(t.foreground).child(desc || "(sem descrição)"))
-      .when(opened && s.sinais.length > 0, (el) => el.child(div().text_size(12).text_color(t.dim).child(`Sinais de uma IA só: ${s.sinais.join(", ")}`)))
-      .when(opened, (el) => el.child(h_flex().gap(8).items_center().pt(4)
-        .child(div().id(`op-${key}`).flex_none().px(8).h(26).flex().items_center().rounded(4).border(1).border_color(t.border).text_size(13).cursor_pointer()
-          .hover((e) => e.border_color(t.accent)).on_click((_e, cx) => { cx.stop_propagation(); this.openFolder(s.path); }).child("📂 Abrir pasta"))
-        .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(this.folderOf(s.path)))));
+    const compTip = s.portabilidade === "universal" ? comp.tipBase : `${comp.tipBase}: ${s.sinais.join(", ")}`;
+    const icons = [
+      s.shared ? ["⇄", SHARED, "Já está nas duas IAs"] : null,
+      s.portabilidade !== "universal" ? ["⚠", "#ffb347", comp.text.replace("⚠ ", "")] : null,
+      desativada ? ["⊘", t.dim, "Desativada"] : null,
+      s.pendente ? ["⏳", "#d9b36a", "Pendente de aprovação"] : null,
+    ].filter(Boolean);
+    return v_flex().id(`sk-${key}`).flex_none().mx(6).mt(3).rounded(3)
+      .bg(opened ? `${t.surface}ee` : "#00000000").border_l(3).border_color(ai.color)
+      .child(h_flex().id(`sr-${key}`).h(28).px(8).gap(8).items_center().cursor_pointer().hover((e) => e.bg(t.hover))
+        .on_click((_e, cx) => { opened ? this.open.delete(key) : this.open.add(key); cx.notify(); })
+        .child(div().flex_none().w(46).text_size(11).text_color(ai.color).child(ai.label))
+        .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(desativada ? t.dim : t.foreground).child(s.name))
+        .children(icons.map(([i, c, tip], n) => div().id(`ic-${key}-${n}`).flex_none().text_size(13).text_color(c).tooltip(tip).child(i)))
+        .child(div().flex_none().text_size(12).text_color(t.dim).child(opened ? "▾" : "▸")))
+      .when(opened, (el) => el.child(v_flex().px(10).pb(8).pt(2).gap(6)
+        .child(div().text_size(13).text_color(t.foreground).child(s.description || "(sem descrição)"))
+        .child(h_flex().gap(6).items_center().flex_wrap()
+          .child(this.badge(comp.text, comp.color, false, { id: `cp-${key}`, tip: compTip }))
+          .when(s.central, (el) => el.child(this.badge("📚 central", "#d9b36a", false, { id: `ce-${key}`, tip: "Guardada na central da guilda; as IAs usam links para ela" })))
+          .when(s.shared, (el) => el.child(this.badge("⇄ nas duas IAs", SHARED, false))))
+        .child(h_flex().gap(6).items_center().flex_wrap()
+          .when(Boolean(target), (el) => el.child(this.badge(`${s.central && s.portabilidade !== "universal" ? "⏳ aprovar no" : "⇄ usar no"} ${AIS[target]?.label}`, AIS[target]?.color, true, {
+            id: `sh-${key}`, tip: s.central ? (s.portabilidade === "universal" ? "Cria o link na outra IA" : "Usa recursos de uma IA só: aprove para criar o link na outra IA") : s.origem === "pessoal" ? "Cria um link: as duas IAs usam a mesma skill" : "Copia a skill para a outra IA",
+            onClick: (cx) => this.share(s, target, cx) })))
+          .when(Boolean(s.estado), (el) => el.child(this.badge(desativada ? "Reativar" : "Desativar", ai.color, false, {
+            id: `toggle-${key}`, tip: `${desativada ? "Reativa" : "Desativa"} a skill no ${ai.label}`,
+            onClick: (cx) => this.scan(cx, true, [desativada ? "--reativar" : "--desativar", s.nomeCentral, s.ai]) })))
+          .child(this.badge("📂 Abrir pasta", t.dim, false, { id: `op-${key}`, tip: this.folderOf(s.path), onClick: () => this.openFolder(s.path) })))));
   }
 
   render(cx) {
     const t = theme();
     const list = this.skills.filter((s) => this.matches(s));
-    const rows = list.slice(0, this.shown).map((s) => this.row(s, t));
+    const searching = this.search.value().trim() !== "";
+    const byGroup = new Map();
+    for (const s of list) {
+      const g = this.groupOf(s);
+      if (!byGroup.has(g.key)) byGroup.set(g.key, { g, items: [] });
+      byGroup.get(g.key).items.push(s);
+    }
+    const groups = [...byGroup.values()].sort((x, y) => x.g.order - y.g.order || x.g.title.localeCompare(y.g.title));
+    for (const x of groups) x.items.sort((p, q) => p.name.localeCompare(q.name));
+    const rows = groups.map(({ g, items }) => this.group(g, items, t, searching));
     const body = this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o grimório…")]
       : this.error ? [div().px(12).py(6).text_size(14).text_color(t.ansi1).child(this.error)]
       : [...rows,
-         ...(list.length > this.shown ? [div().id("sk-more").flex_none().px(14).py(6).text_size(14).text_color(t.accent).cursor_pointer()
-           .on_click((_e, cx) => { this.shown += PAGE; cx.notify(); }).child(`ver mais (${list.length - this.shown})`)] : []),
          ...(!list.length ? [div().px(14).py(6).text_size(14).text_color(t.dim).child("Nenhuma skill encontrada.")] : [])];
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(salao())

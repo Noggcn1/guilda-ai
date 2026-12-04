@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Instala a Guilda AI numa máquina nova.
-//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr]
+//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--sem-ligar]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
 import { execFileSync } from "node:child_process";
@@ -65,4 +65,6 @@ if (herdr) {
   // Registra Grimório e Laboratório no layout e na barra de abas (idempotente).
   execFileSync(process.execPath, [join(AQUI, "herdr", "register-panels.mjs"), herdr], { stdio: "inherit" });
 }
+// 3) Liga o Claude e o Codex à guilda em qualquer pasta (linha curta nas instruções globais).
+if (!args.includes("--sem-ligar")) execFileSync(process.execPath, [join(AQUI, "ligar.mjs"), "--base", base], { stdio: "inherit" });
 console.log("Pronto. Abra o terminal na pasta da base e inicie `claude` ou `codex`.");

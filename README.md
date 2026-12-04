@@ -11,7 +11,9 @@ cd guilda-ai
 node install.mjs        # pergunta onde ficará a base
 ```
 
-Ou com argumentos: `node install.mjs --base "/caminho/da/base" [--herdr "~/.config/herdr-app"] [--sem-herdr]`.
+Ou com argumentos: `node install.mjs --base "/caminho/da/base" [--herdr "~/.config/herdr-app"] [--sem-herdr] [--sem-ligar]`.
+
+O passo `ligar.mjs` (pule com `--sem-ligar`) faz as regras valerem também em projetos e worktrees: acrescenta uma linha curta nas instruções globais do Claude e do Codex e libera a base para o Claude gravar a partir de outra pasta. Pode rodar sozinho: `node ligar.mjs --base "<base>"`.
 
 Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude/skills/guilda-ai`.
 
@@ -19,6 +21,7 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 
 - `SKILL.md` — instruções da skill.
 - `install.mjs` — instalador (pergunta o local da base; nenhum caminho fixo).
+- `ligar.mjs` — liga o Claude e o Codex à guilda em qualquer pasta (chamado pelo instalador).
 - `adopt.mjs` — adota um projeto (ficha na guilda + README/AGENTS.md no projeto).
 - `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
 - `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.

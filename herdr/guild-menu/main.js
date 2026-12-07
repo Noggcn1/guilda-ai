@@ -58,6 +58,8 @@ function nivel(d) {
 }
 // Análise, plano e coordenação sempre no melhor modelo e nível; a execução fica no nível da missão.
 const MELHOR = 5;
+// Execução segue o plano pronto: não precisa de modelo pesado (★4/★5 executam como ★3).
+const EXECUCAO_MAX = 3;
 function heroArgv(agent, task, prompt) {
   const d = task?.dificuldade || 0;
   if (!d) return [agent, prompt];
@@ -165,6 +167,7 @@ export default class Salao extends View {
     try { this.board = await this.board_(["list"]); this.boardError = null; }
     catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
     await this.subirNivel().catch(() => {});
+    await this.guardarExecucoes().catch(() => {});
     await this.abrirExecucao().catch(() => {});
     this.reg = (await this.lerMissoes()).m;
     await this.relatar().catch(() => {});
@@ -320,29 +323,38 @@ export default class Salao extends View {
 
   // A IA subiu a dificuldade (pedido mais aprofundado): a aba do Claude troca para o modelo e o
   // nível maiores na mesma conversa; a do Codex é avisada para reabrir pelo Herói.
-  // Fase 2 da Solo: a análise marcou "fase: execucao". Claude: mesma aba, troca para o modelo do nível e segue o
-  // plano (mantém o contexto). Codex (não troca de modelo na conversa): abre uma aba nova de execução.
+  // Fase 2 da Solo: a análise marcou "fase: execucao". A execução nasce como uma thread NOVA e leve: conversa limpa
+  // (sem o contexto pesado da análise, só o Plano do arquivo) e modelo de execução (no máximo o do ★3; ★1 = leve).
+  // Abre embaixo da aba da análise, se ela estiver aberta; senão numa aba própria.
+  async guardarExecucoes() {
+    const pend = this.execPendentes ?? [];
+    this.execPendentes = [];
+    for (const p of pend) {
+      const novo = terminals().find((x) => !p.antes.has(x.address));
+      if (novo) await this.gravarMissoes((mm) => { mm[p.key] = { ...p.rec, terminal: novo.address, aberta: Date.now() }; }).catch(() => {});
+      else if ((p.tentativas = (p.tentativas ?? 0) + 1) < 5) this.execPendentes.push(p);
+    }
+  }
+
   async abrirExecucao() {
     for (const task of this.board?.["em-andamento"] ?? []) {
       if (task.fase !== "execucao") continue;
       await this.board_(["set", task.file, "fase", "executando"]).catch(() => {});
-      const d = task.dificuldade || 3;
+      const d = Math.min(task.dificuldade || 3, EXECUCAO_MAX);
       const { model, effort } = nivel(d);
       const reg = (await this.lerMissoes()).m[tabName(task)];
       const ag = reg?.agente === "codex" || /codex/i.test(task.agente) ? "codex" : "claude";
       const arq = `tarefas/em-andamento/${task.file}`;
-      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO. Siga o "## Plano" do arquivo passo a passo, registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.`;
-      const vivo = agents().find((a) => a.tab_name === tabName(task));
-      if (ag === "claude" && vivo) {
-        await hc(["send", vivo.address, `/model ${model}`]).catch(() => {});
-        await hc(["send", vivo.address, `/effort ${effort}`]).catch(() => {});
-        await hc(["send", vivo.address, ordem]).catch(() => {});
-        await this.gravarMissoes((mm) => { if (mm[tabName(task)]) mm[tabName(task)].dificuldade = d; }).catch(() => {});
-      } else {
-        const nome = [...`⚔ ${task.titulo}`].slice(0, 24).join("");
-        this.abrirMissao(task, ag, nome, heroArgv(ag, task, `${ordem} Leia antes o AGENTS.md e o arquivo da missão.`));
-      }
-      notify({ title: "🔍 Análise concluída → ⚔ execução", body: `${task.titulo}: ${ag === "claude" ? `${model}, esforço ${effort}` : `esforço ${effort}`}.`, level: "success" });
+      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA no melhor modelo: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.`;
+      const argv = heroArgv(ag, { dificuldade: d }, ordem);
+      const tab = this.missionTab(task);
+      const antes = new Set(terminals().map((x) => x.address));
+      if (tab) { this.focusCentral(task); run("terminal.open", { argv, folder: GUILDA, place: "down", name: "⚔ Execução" }); }
+      else run("tab.new", { folder: GUILDA, argv, name: [...`⚔ ${task.titulo}`].slice(0, 24).join("") });
+      const key = `exec:${task.file}`;
+      // O terminal novo aparece logo depois; a próxima leitura do quadro grava qual é (guardarExecucoes).
+      (this.execPendentes ??= []).push({ key, antes, rec: { file: task.file, thread: "execucao", agente: ag, dificuldade: d } });
+      notify({ title: "🔍 Análise concluída → ⚔ thread de execução", body: `${task.titulo}: ${ag === "claude" ? `${model}, esforço ${effort}` : `esforço ${effort}`}, conversa nova.`, level: "success" });
     }
   }
 

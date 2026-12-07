@@ -92,8 +92,8 @@ modelo do cartão fica travado; para escolher modelo e nível à vontade, use um
 **Duas fases (Solo):** ao iniciar pelo ⚔ Herói, a missão nasce em duas fases. 1) **Análise e plano**
 no melhor modelo e nível (★5): a IA lê o código e o contexto, decide as melhorias e como fazer, escreve
 `## Plano` (passos, arquivos, riscos, como testar) **sem implementar** e, ao terminar, roda
-`board.mjs set <arquivo> fase execucao`. 2) **Execução** no modelo do nível da missão: o painel troca o
-modelo da mesma aba do Claude (mantém o contexto) ou abre uma aba nova do Codex, que segue o Plano. Na
+`board.mjs set <arquivo> fase execucao`. 2) **Execução** numa thread nova e leve: conversa limpa (só o Plano do arquivo, sem o contexto
+pesado da análise) e modelo de execução (★1 leve; ★2 a ★5 executam no máximo como ★3), embaixo da aba da análise. Na
 dungeon, a central (que planeja e coordena) também abre no melhor modelo; as threads seguem o nível delas.
 
 Regras do quadro:

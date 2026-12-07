@@ -60,4 +60,4 @@ Rodar à parte: `node skills-extras.mjs --base "<pasta da base>"`. Pular no inst
 
 ## Missão em duas fases
 
-A missão Solo nasce com análise e plano no melhor modelo (★5) e execução numa thread nova e leve, no máximo no modelo do ★3 (ver AGENTS.md, "Duas fases").
+A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skill opcional `jev-openrouter`; sem ela, no nível da missão) e execução numa thread nova e leve, no máximo no modelo do ★3 (ver AGENTS.md, "Duas fases").

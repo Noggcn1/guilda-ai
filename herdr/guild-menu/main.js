@@ -56,8 +56,7 @@ const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 function nivel(d) {
   return { model: d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", effort: d <= 2 ? "low" : d === 3 ? "medium" : "high" };
 }
-// Análise, plano e coordenação sempre no melhor modelo e nível; a execução fica no nível da missão.
-const MELHOR = 5;
+// Análise, plano e coordenação: no nível que o Jev der ao plano (board.mjs jev); sem Jev, no nível da missão.
 // Execução segue o plano pronto: não precisa de modelo pesado (★4/★5 executam como ★3).
 const EXECUCAO_MAX = 3;
 function heroArgv(agent, task, prompt) {
@@ -156,8 +155,8 @@ export default class Salao extends View {
     return rows;
   }
 
-  async board_(args) {
-    const r = await exec("node", [BOARD, ...args], { timeout: 20000 });
+  async board_(args, timeout = 20000) {
+    const r = await exec("node", [BOARD, ...args], { timeout });
     const out = JSON.parse(r.stdout || "{}");
     if (!out.ok) throw new Error(out.error || "falhou");
     return out;
@@ -316,9 +315,23 @@ export default class Salao extends View {
     }
   }
 
-  abrirMissao(task, agent, nome, argv) {
+  // dificuldade = nível em que a aba abriu (o cartão do herói mostra esse); base = estrelas da missão naquela hora
+  // (o subirNivel compara com ela, para o nível do Jev não ser confundido com a missão ter subido).
+  abrirMissao(task, agent, nome, argv, base = task.dificuldade) {
     run("tab.new", { folder: GUILDA, argv, name: nome });
-    this.gravarMissoes((m) => { m[nome] = { file: task.file, agente: agent, dificuldade: task.dificuldade || 0, aberta: Date.now() }; }).catch(() => {});
+    this.gravarMissoes((m) => { m[nome] = { file: task.file, agente: agent, dificuldade: task.dificuldade || 0, base: base || 0, aberta: Date.now() }; }).catch(() => {});
+  }
+
+  // Nível da fase de plano: as estrelas que o Jev dá para planejar; se ele não responder, o nível da missão.
+  async nivelPlano(task) {
+    notify({ title: "🔮 Consultando o Jev", body: `${task.titulo}: avaliando a complexidade do plano.`, level: "info" });
+    try {
+      const j = await this.board_(["jev", task.file], 60000);
+      return { d: j.estrelas, nota: `o Jev avaliou o plano em ★${j.estrelas}` };
+    } catch (e) {
+      notify({ title: "Jev não respondeu: plano no nível da missão", body: String(e.message ?? e).slice(0, 200), level: "warning" });
+      return { d: task.dificuldade || 0, nota: "o Jev não respondeu, então você está no nível da missão" };
+    }
   }
 
   // A IA subiu a dificuldade (pedido mais aprofundado): a aba do Claude troca para o modelo e o
@@ -345,7 +358,7 @@ export default class Salao extends View {
       const reg = (await this.lerMissoes()).m[tabName(task)];
       const ag = reg?.agente === "codex" || /codex/i.test(task.agente) ? "codex" : "claude";
       const arq = `tarefas/em-andamento/${task.file}`;
-      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA no melhor modelo: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.`;
+      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.`;
       const argv = heroArgv(ag, { dificuldade: d }, ordem);
       const tab = this.missionTab(task);
       const antes = new Set(terminals().map((x) => x.address));
@@ -364,9 +377,11 @@ export default class Salao extends View {
     const subir = [];
     for (const [nome, reg] of Object.entries(m)) {
       const task = tarefas.find((x) => x.file === reg.file);
-      if (!task || !(task.dificuldade > (reg.dificuldade || 0))) continue;
+      if (!task || !(task.dificuldade > (reg.base ?? reg.dificuldade ?? 0))) continue;
       const vivo = agents().find((a) => a.tab_name === nome);
       if (!vivo) continue;
+      // A aba já abriu num nível igual ou maior (o Jev deu mais estrelas ao plano): só anota a nova base.
+      if (task.dificuldade <= (reg.dificuldade || 0)) { subir.push([nome, reg.dificuldade, task.dificuldade]); continue; }
       const { model, effort } = nivel(task.dificuldade);
       if (reg.agente === "claude") {
         await hc(["send", vivo.address, `/model ${model}`]).catch(() => {});
@@ -375,9 +390,9 @@ export default class Salao extends View {
       } else {
         notify({ title: `Missão subiu para ${"★".repeat(task.dificuldade)}`, body: `${task.titulo}: reabra o Codex pelo ⚔ Herói para usar esforço ${effort}.`, level: "info" });
       }
-      subir.push([nome, task.dificuldade]);
+      subir.push([nome, task.dificuldade, task.dificuldade]);
     }
-    if (subir.length) await this.gravarMissoes((mm) => { for (const [nome, d] of subir) if (mm[nome]) mm[nome].dificuldade = d; });
+    if (subir.length) await this.gravarMissoes((mm) => { for (const [nome, d, base] of subir) if (mm[nome]) { mm[nome].dificuldade = d; mm[nome].base = base; } });
   }
 
   addBoard(cx) {
@@ -433,19 +448,24 @@ export default class Salao extends View {
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads. Threads só nascem quando eu pedir aqui: acrescente em "## Threads" a linha "- [aguardando] AAAA-MM-DD (agente ★N): foco", escolhendo a IA e a dificuldade de CADA thread pelo tamanho do trabalho dela (tabela Dificuldade → modelo do AGENTS.md; thread leve fica leve). Eu abro a thread pelo painel. Quando chegar um relatório de thread concluída, atualize Andamento e Próximo passo.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const arq = `tarefas/${task.status}/${task.file}`;
-    // Solo nasce em duas fases: 1) análise e plano no melhor modelo; 2) execução no modelo do nível da missão,
-    // aberta pelo painel quando a análise marca "fase: execucao". Dungeon: a central planeja (melhor modelo).
+    // Solo nasce em duas fases: 1) análise e plano no nível que o Jev der ao plano; 2) execução no modelo do nível da
+    // missão (até ★3), aberta pelo painel quando a análise marca "fase: execucao". Dungeon: a central planeja (nível do Jev).
     if (task.forma === "missao" && task.status === "pendentes") {
-      const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (você está no melhor modelo e nível; a execução virá depois, no modelo do nível da missão). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).`;
-      // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
       cx.spawn(async () => {
+        const { d, nota } = await this.nivelPlano(task);
+        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).`;
+        // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
         await this.board_(["set", task.file, "fase", "analise"]).catch(() => {});
-        this.abrirMissao({ ...task, dificuldade: MELHOR }, agent, tabName(task), heroArgv(agent, { dificuldade: MELHOR }, prompt));
+        this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, prompt), task.dificuldade);
       });
       return;
     }
     const prompt = `Pegue a tarefa ${arq} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task.forma === "dungeon" ? { dificuldade: MELHOR } : task, prompt));
+    if (task.forma !== "dungeon") { this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt)); return; }
+    cx.spawn(async () => {
+      const { d, nota } = await this.nivelPlano(task);
+      this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)`), task.dificuldade);
+    });
   }
 
   // Reabrir: se já existe uma IA aberta com esta missão, só volta o cartão para a campanha e

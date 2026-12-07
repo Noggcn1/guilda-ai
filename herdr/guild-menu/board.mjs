@@ -4,9 +4,12 @@
 //   node board.mjs add <titulo> [tipo] [projeto] [dificuldade] [forma] [para]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
 //   node board.mjs docs                 -> JSON com os documentos de documentos/<missão>/, agrupados por missão
+//   node board.mjs jev <arquivo>        -> estrelas (1 a 5) que o Jev dá para PLANEJAR a missão (skill jev-openrouter)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
+import { homedir } from "node:os";
+import { spawnSync } from "node:child_process";
 
 const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const STATUS = ["pendentes", "em-andamento", "concluidas"];
@@ -79,7 +82,7 @@ function slug(t) {
     .replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "tarefa";
 }
 
-// Fases da missão Solo: análise (melhor modelo) → execução (modelo pelo nível).
+// Fases da missão Solo: análise (modelo pelas estrelas que o Jev dá ao plano) → execução (modelo pelo nível, até ★3).
 const FASES = ["analise", "execucao", "executando"];
 
 function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
@@ -175,10 +178,54 @@ function docs() {
   return { raiz, grupos };
 }
 
+// Jev (skill jev-openrouter, de quem a tiver instalada): dá estrelas (1 a 5) à complexidade de PLANEJAR a missão.
+// O painel abre a fase de plano no modelo dessas estrelas (tabela "Dificuldade → modelo" do AGENTS.md), em vez de
+// sempre no mais caro. Sem a skill, a chave ou a rede, dá erro e o painel usa o nível da missão.
+function jev(file) {
+  if (basename(file ?? "") !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
+  const from = STATUS.find((s) => existsSync(join(dir(s), file)));
+  if (!from) throw new Error("tarefa não encontrada");
+  const text = readFileSync(join(dir(from), file), "utf8");
+  const fm = front(text);
+  const secao = (nome) => text.match(new RegExp(`^## ${nome}\\s*\\r?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1].trim().slice(0, 1500) ?? "";
+  const skill = [join(ROOT, "skills", "jev-openrouter"), join(homedir(), ".claude", "skills", "jev-openrouter"), join(homedir(), ".codex", "skills", "jev-openrouter")]
+    .find((d) => existsSync(join(d, "scripts", "jev_decide.py")));
+  if (!skill) throw new Error("skill jev-openrouter não instalada");
+  const env = { ...process.env };
+  // O HERDR pode ter aberto antes de a chave ser criada: no Windows, lê a variável do usuário direto do registro.
+  if (!env.OPENROUTER_API_KEY && process.platform === "win32") {
+    const r = spawnSync("reg", ["query", "HKCU\\Environment", "/v", "OPENROUTER_API_KEY"], { encoding: "utf8" });
+    const m = r.stdout?.match(/OPENROUTER_API_KEY\s+REG_\w+\s+(.+?)\s*$/m);
+    if (m) env.OPENROUTER_API_KEY = m[1];
+  }
+  if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY não definida");
+  const py = ["python3", "python", "py"].find((p) => spawnSync(p, ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" }).stdout?.trim() === "3");
+  if (!py) throw new Error("Python 3 não encontrado");
+  const pedido = {
+    state: {
+      fase: "Planning only: read the code and context, decide what to do and how, write a step-by-step plan (files, risks, tests). No implementation; cheap models execute the plan later.",
+      missao: { titulo: fm.titulo || file, tipo: fm.tipo || "task", forma: fm.forma || "solo", dificuldade_declarada: fm.dificuldade || "?", objetivo: secao("Objetivo"), contexto: secao("Contexto"), criterios: secao("Critérios de pronto") },
+    },
+    questions: {
+      estrelas: {
+        type: "score",
+        instructions: "Rate how hard it is to PLAN this mission well (not to execute it). Consider reasoning difficulty, number of files/components, unknowns, and whether it touches authentication, security, payment or API contracts. Prefer the cheaper level when two fit equally.",
+        criteria: ["1 trivial: one obvious change, no design decision", "2 simple: few files, clear path, low risk", "3 medium: several files or a real design choice, moderate risk", "4 hard: many components, security/auth/payment/API contract, costly late errors", "5 very hard or risky: architecture-level, irreversible or high-stakes decisions"],
+      },
+    },
+  };
+  const r = spawnSync(py, [join(skill, "scripts", "jev_decide.py"), "--request-file", "-", "--timeout", "40"], { input: JSON.stringify(pedido), encoding: "utf8", env, timeout: 50000 });
+  if (r.status !== 0) throw new Error((r.stderr || String(r.error ?? "Jev falhou")).trim().slice(0, 300));
+  const out = JSON.parse(r.stdout);
+  const nota = out.answers?.estrelas?.score;
+  if (typeof nota !== "number") throw new Error("Jev sem nota");
+  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+}
+
 
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : list();
+  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

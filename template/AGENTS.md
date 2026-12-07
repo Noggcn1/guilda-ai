@@ -90,11 +90,15 @@ e o nível da aba do Claude; no Codex, a pessoa reabre pelo ⚔ Herói. Nas abas
 modelo do cartão fica travado; para escolher modelo e nível à vontade, use uma aba normal.
 
 **Duas fases (Solo):** ao iniciar pelo ⚔ Herói, a missão nasce em duas fases. 1) **Análise e plano**
-no melhor modelo e nível (★5): a IA lê o código e o contexto, decide as melhorias e como fazer, escreve
+no nível que o **Jev** der ao plano: o painel roda `board.mjs jev <arquivo>` (skill `jev-openrouter`), o Jev avalia
+de ★1 a ★5 a complexidade de planejar a missão, e a aba abre no modelo dessas estrelas pela tabela "Dificuldade →
+modelo e fluxo" (nada de Opus/high fixo). Sem a skill, a chave `OPENROUTER_API_KEY` ou a rede, abre no nível da missão
+e avisa. A IA lê o código e o contexto, decide as melhorias e como fazer, escreve
 `## Plano` (passos, arquivos, riscos, como testar) **sem implementar** e, ao terminar, roda
 `board.mjs set <arquivo> fase execucao`. 2) **Execução** numa thread nova e leve: conversa limpa (só o Plano do arquivo, sem o contexto
 pesado da análise) e modelo de execução (★1 leve; ★2 a ★5 executam no máximo como ★3), embaixo da aba da análise. Na
-dungeon, a central (que planeja e coordena) também abre no melhor modelo; as threads seguem o nível delas.
+dungeon, a central (que planeja e coordena) também abre no nível do Jev; as threads seguem o nível delas. As estrelas
+do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 
 Regras do quadro:
 

@@ -440,7 +440,7 @@ export default class Salao extends View {
   revealPath(path) {
     if (typeof path !== "string" || !path.startsWith(GUILDA)) return;
     const win = typeof process !== "undefined" ? process.platform === "win32" : true;
-    if (win) exec("explorer", ["/select," + path.replace(/\//g, "\\")]).catch(() => {});
+    if (win) exec("explorer", ["/select,", path.replace(/\//g, "\\")]).catch(() => {});
     else exec("xdg-open", [path.replace(/[\\/][^\\/]*$/, "")]).catch(() => {});
   }
 

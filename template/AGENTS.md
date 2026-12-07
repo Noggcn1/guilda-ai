@@ -107,8 +107,10 @@ Regras do quadro:
 3. Só mova para `concluidas/` com a seção **Resultado** preenchida (o que foi entregue e como verificar).
 4. Não apague tarefas. Uma tarefa abandonada volta para `pendentes/` com o motivo no Andamento.
 5. Em uma dungeon, **threads só nascem quando a pessoa pede à central**. A central acrescenta em `## Threads` a
-   linha `- [aguardando] AAAA-MM-DD (agente ★N): foco`, escolhendo a IA e a dificuldade **de cada thread** pelo
-   tamanho do trabalho dela (tabela "Dificuldade → modelo e fluxo"; thread leve fica leve, mesmo numa dungeon difícil).
+   linha `- [aguardando] AAAA-MM-DD (agente ★N): foco`. **Toda thread nova passa pelo Jev:** a central roda
+   `board.mjs jev <arquivo> "<foco>"`, e as estrelas que ele der ao esforço da thread são o ★N (thread leve fica leve,
+   mesmo numa dungeon difícil); registre no Andamento a nota do Jev. Sem a skill, a chave ou a rede, a central estima
+   pela tabela "Dificuldade → modelo e fluxo" e avisa. Uma missão solo que ganha thread vira dungeon (`forma: dungeon`).
    A pessoa abre a thread pelo painel: embaixo da central, se ela estiver aberta, ou numa aba própria (a central é
    opcional). A thread trabalha só no seu foco e mantém o estado da linha: `[fazendo]`, `[aguardando]` quando depende
    da pessoa e `[concluida]` ao terminar. Ao concluir, escreve no Andamento

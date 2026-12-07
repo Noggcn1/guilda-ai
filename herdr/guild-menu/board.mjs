@@ -4,7 +4,8 @@
 //   node board.mjs add <titulo> [tipo] [projeto] [dificuldade] [forma] [para]  -> cria em pendentes (tipo: task | estudo | analise | correcao | melhoria)
 //   node board.mjs move <arquivo> <status>
 //   node board.mjs docs                 -> JSON com os documentos de documentos/<missão>/, agrupados por missão
-//   node board.mjs jev <arquivo>        -> estrelas (1 a 5) que o Jev dá para PLANEJAR a missão (skill jev-openrouter)
+//   node board.mjs jev <arquivo> [foco] -> estrelas (1 a 5) que o Jev dá para PLANEJAR a missão (skill jev-openrouter);
+//                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
@@ -178,10 +179,11 @@ function docs() {
   return { raiz, grupos };
 }
 
-// Jev (skill jev-openrouter, de quem a tiver instalada): dá estrelas (1 a 5) à complexidade de PLANEJAR a missão.
+// Jev (skill jev-openrouter, de quem a tiver instalada): dá estrelas (1 a 5) à complexidade de PLANEJAR a missão
+// ou, com foco, de EXECUTAR uma thread (toda thread nova passa por aqui; as estrelas viram o ★N dela).
 // O painel abre a fase de plano no modelo dessas estrelas (tabela "Dificuldade → modelo" do AGENTS.md), em vez de
 // sempre no mais caro. Sem a skill, a chave ou a rede, dá erro e o painel usa o nível da missão.
-function jev(file) {
+function jev(file, foco) {
   if (basename(file ?? "") !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
   const from = STATUS.find((s) => existsSync(join(dir(s), file)));
   if (!from) throw new Error("tarefa não encontrada");
@@ -201,15 +203,23 @@ function jev(file) {
   if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY não definida");
   const py = ["python3", "python", "py"].find((p) => spawnSync(p, ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" }).stdout?.trim() === "3");
   if (!py) throw new Error("Python 3 não encontrado");
+  foco = String(foco ?? "").replace(/\s+/g, " ").trim();
+  const thread = foco ? {
+    fase: "One thread of this mission: an agent does ONLY this focus, in a fresh conversation, with the mission file as context.",
+    thread_foco: foco.slice(0, 600),
+  } : null;
   const pedido = {
-    state: {
+    state: thread ? {
+      ...thread,
+      missao: { titulo: fm.titulo || file, tipo: fm.tipo || "task", dificuldade_missao: fm.dificuldade || "?", objetivo: secao("Objetivo"), contexto: secao("Contexto"), proximo_passo: secao("Próximo passo") },
+    } : {
       fase: "Planning only: read the code and context, decide what to do and how, write a step-by-step plan (files, risks, tests). No implementation; cheap models execute the plan later.",
       missao: { titulo: fm.titulo || file, tipo: fm.tipo || "task", forma: fm.forma || "solo", dificuldade_declarada: fm.dificuldade || "?", objetivo: secao("Objetivo"), contexto: secao("Contexto"), criterios: secao("Critérios de pronto") },
     },
     questions: {
       estrelas: {
         type: "score",
-        instructions: "Rate how hard it is to PLAN this mission well (not to execute it). Consider reasoning difficulty, number of files/components, unknowns, and whether it touches authentication, security, payment or API contracts. Prefer the cheaper level when two fit equally.",
+        instructions: (thread ? "Rate how hard it is to DO this thread's focus well (only the focus, not the whole mission)." : "Rate how hard it is to PLAN this mission well (not to execute it).") + " Consider reasoning difficulty, number of files/components, unknowns, and whether it touches authentication, security, payment or API contracts. Prefer the cheaper level when two fit equally.",
         criteria: ["1 trivial: one obvious change, no design decision", "2 simple: few files, clear path, low risk", "3 medium: several files or a real design choice, moderate risk", "4 hard: many components, security/auth/payment/API contract, costly late errors", "5 very hard or risky: architecture-level, irreversible or high-stakes decisions"],
       },
     },
@@ -225,7 +235,7 @@ function jev(file) {
 
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a) : list();
+  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

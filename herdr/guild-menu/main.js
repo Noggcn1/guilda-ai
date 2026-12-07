@@ -56,6 +56,8 @@ const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 function nivel(d) {
   return { model: d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", effort: d <= 2 ? "low" : d === 3 ? "medium" : "high" };
 }
+// Análise, plano e coordenação sempre no melhor modelo e nível; a execução fica no nível da missão.
+const MELHOR = 5;
 function heroArgv(agent, task, prompt) {
   const d = task?.dificuldade || 0;
   if (!d) return [agent, prompt];
@@ -163,6 +165,7 @@ export default class Salao extends View {
     try { this.board = await this.board_(["list"]); this.boardError = null; }
     catch (e) { this.boardError = `Não consegui ler ${GUILDA}: ${e.message ?? e}`; return; }
     await this.subirNivel().catch(() => {});
+    await this.abrirExecucao().catch(() => {});
     this.reg = (await this.lerMissoes()).m;
     await this.relatar().catch(() => {});
   }
@@ -317,6 +320,32 @@ export default class Salao extends View {
 
   // A IA subiu a dificuldade (pedido mais aprofundado): a aba do Claude troca para o modelo e o
   // nível maiores na mesma conversa; a do Codex é avisada para reabrir pelo Herói.
+  // Fase 2 da Solo: a análise marcou "fase: execucao". Claude: mesma aba, troca para o modelo do nível e segue o
+  // plano (mantém o contexto). Codex (não troca de modelo na conversa): abre uma aba nova de execução.
+  async abrirExecucao() {
+    for (const task of this.board?.["em-andamento"] ?? []) {
+      if (task.fase !== "execucao") continue;
+      await this.board_(["set", task.file, "fase", "executando"]).catch(() => {});
+      const d = task.dificuldade || 3;
+      const { model, effort } = nivel(d);
+      const reg = (await this.lerMissoes()).m[tabName(task)];
+      const ag = reg?.agente === "codex" || /codex/i.test(task.agente) ? "codex" : "claude";
+      const arq = `tarefas/em-andamento/${task.file}`;
+      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO. Siga o "## Plano" do arquivo passo a passo, registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.`;
+      const vivo = agents().find((a) => a.tab_name === tabName(task));
+      if (ag === "claude" && vivo) {
+        await hc(["send", vivo.address, `/model ${model}`]).catch(() => {});
+        await hc(["send", vivo.address, `/effort ${effort}`]).catch(() => {});
+        await hc(["send", vivo.address, ordem]).catch(() => {});
+        await this.gravarMissoes((mm) => { if (mm[tabName(task)]) mm[tabName(task)].dificuldade = d; }).catch(() => {});
+      } else {
+        const nome = [...`⚔ ${task.titulo}`].slice(0, 24).join("");
+        this.abrirMissao(task, ag, nome, heroArgv(ag, task, `${ordem} Leia antes o AGENTS.md e o arquivo da missão.`));
+      }
+      notify({ title: "🔍 Análise concluída → ⚔ execução", body: `${task.titulo}: ${ag === "claude" ? `${model}, esforço ${effort}` : `esforço ${effort}`}.`, level: "success" });
+    }
+  }
+
   async subirNivel() {
     const { m } = await this.lerMissoes();
     const tarefas = [...(this.board?.["pendentes"] ?? []), ...(this.board?.["em-andamento"] ?? [])];
@@ -391,8 +420,20 @@ export default class Salao extends View {
     this.delegating = null;
     const thread = task.forma === "dungeon" ? ` Esta é uma dungeon e você é a CENTRAL dela: mantenha o panorama (Andamento, Próximo passo e o estado de cada linha em "## Threads") e coordene. Não faça o trabalho das threads. Threads só nascem quando eu pedir aqui: acrescente em "## Threads" a linha "- [aguardando] AAAA-MM-DD (agente ★N): foco", escolhendo a IA e a dificuldade de CADA thread pelo tamanho do trabalho dela (tabela Dificuldade → modelo do AGENTS.md; thread leve fica leve). Eu abro a thread pelo painel. Quando chegar um relatório de thread concluída, atualize Andamento e Próximo passo.`
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
-    const prompt = `Pegue a tarefa tarefas/${task.status}/${task.file} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt));
+    const arq = `tarefas/${task.status}/${task.file}`;
+    // Solo nasce em duas fases: 1) análise e plano no melhor modelo; 2) execução no modelo do nível da missão,
+    // aberta pelo painel quando a análise marca "fase: execucao". Dungeon: a central planeja (melhor modelo).
+    if (task.forma === "missao" && task.status === "pendentes") {
+      const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (você está no melhor modelo e nível; a execução virá depois, no modelo do nível da missão). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).`;
+      // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
+      cx.spawn(async () => {
+        await this.board_(["set", task.file, "fase", "analise"]).catch(() => {});
+        this.abrirMissao({ ...task, dificuldade: MELHOR }, agent, tabName(task), heroArgv(agent, { dificuldade: MELHOR }, prompt));
+      });
+      return;
+    }
+    const prompt = `Pegue a tarefa ${arq} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
+    this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task.forma === "dungeon" ? { dificuldade: MELHOR } : task, prompt));
   }
 
   // Reabrir: se já existe uma IA aberta com esta missão, só volta o cartão para a campanha e
@@ -643,7 +684,8 @@ export default class Salao extends View {
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
     const form = FORM[task.forma] ?? FORM.missao;
     const detail = dungeon ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
-      : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio") : "";
+      : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio")
+      : task.fase === "analise" ? "🔍 análise" : task.fase ? "⚔ execução" : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))

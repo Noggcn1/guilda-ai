@@ -89,6 +89,13 @@ mais detalhado ou aprofundado**. Aí a IA sobe a dificuldade
 e o nível da aba do Claude; no Codex, a pessoa reabre pelo ⚔ Herói. Nas abas de missão o seletor de
 modelo do cartão fica travado; para escolher modelo e nível à vontade, use uma aba normal.
 
+**Duas fases (Solo):** ao iniciar pelo ⚔ Herói, a missão nasce em duas fases. 1) **Análise e plano**
+no melhor modelo e nível (★5): a IA lê o código e o contexto, decide as melhorias e como fazer, escreve
+`## Plano` (passos, arquivos, riscos, como testar) **sem implementar** e, ao terminar, roda
+`board.mjs set <arquivo> fase execucao`. 2) **Execução** no modelo do nível da missão: o painel troca o
+modelo da mesma aba do Claude (mantém o contexto) ou abre uma aba nova do Codex, que segue o Plano. Na
+dungeon, a central (que planeja e coordena) também abre no melhor modelo; as threads seguem o nível delas.
+
 Regras do quadro:
 
 1. Ao pegar uma tarefa, mova-a para `em-andamento/`, preencha `agente` e atualize `atualizada`.

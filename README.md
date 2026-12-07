@@ -47,3 +47,17 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `herdr/register-panels.mjs` também **remove o Inbox** do layout traveler (ele falha ao criar a pasta no Windows) e deixa o Salão como painel inicial.
 
 Este repositório não contém tarefas, sessões nem links pessoais.
+
+## Skills recomendadas
+
+O instalador baixa dos repositórios oficiais (não vêm copiadas nesta skill) e liga em `~/.claude/skills` e `~/.codex/skills`:
+
+- [skill-creator](https://github.com/anthropics/skills/tree/main/skills/skill-creator) (Anthropic, Apache 2.0): criar e melhorar skills; o Laboratório usa no ritual.
+- [codebase-to-course](https://github.com/zarazhangrui/codebase-to-course): transforma um código em curso interativo em HTML.
+- [diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT): desenho de diagramas (arquitetura, fluxo, sequência, ER...).
+
+Rodar à parte: `node skills-extras.mjs --base "<pasta da base>"`. Pular no instalador: `--sem-skills-extras`.
+
+## Missão em duas fases
+
+A missão Solo nasce com análise e plano no melhor modelo (★5) e execução no modelo do nível da missão (ver AGENTS.md, "Duas fases").

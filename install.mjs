@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Instala a Guilda AI numa máquina nova.
-//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--instalar-herdr] [--sem-ligar]
+//   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--instalar-herdr] [--sem-ligar] [--sem-skills-extras]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
 import { execFileSync, spawn } from "node:child_process";
@@ -107,6 +107,11 @@ if (herdr) {
   // Personalizações do layout Traveler (cartão do herói, retratos nas abas, imagem do espaço): patches idempotentes.
   try { execFileSync(process.execPath, [join(AQUI, "herdr", "aplicar-patches.mjs"), herdr], { stdio: "inherit" }); }
   catch (e) { console.log(`Patches do Traveler não aplicados (${String(e.message).split(/\r?\n/)[0]}). Precisa do git no PATH; rode depois: node herdr/aplicar-patches.mjs`); }
+}
+// Skills recomendadas (skill-creator, codebase-to-course, diagram-design): baixadas dos repositórios oficiais.
+if (!args.includes("--sem-skills-extras")) {
+  try { execFileSync(process.execPath, [join(AQUI, "skills-extras.mjs"), "--base", base], { stdio: "inherit" }); }
+  catch (e) { console.log(`Skills recomendadas não instaladas (${String(e.message).split(/\r?\n/)[0]}). Rode depois: node skills-extras.mjs --base "${base}"`); }
 }
 // 3) Liga o Claude e o Codex à guilda em qualquer pasta (linha curta nas instruções globais).
 if (!args.includes("--sem-ligar")) execFileSync(process.execPath, [join(AQUI, "ligar.mjs"), "--base", base], { stdio: "inherit" });

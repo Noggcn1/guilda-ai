@@ -61,7 +61,7 @@ function list() {
       const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);
       return {
-        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", threads, lista,
+        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", fase: FASES.includes(fm.fase) ? fm.fase : "", threads, lista,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
         agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task",
@@ -78,6 +78,9 @@ function slug(t) {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "tarefa";
 }
+
+// Fases da missão Solo: análise (melhor modelo) → execução (modelo pelo nível).
+const FASES = ["analise", "execucao", "executando"];
 
 function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
   const forma = FORMAS.includes(formaIn) ? formaIn : "missao";
@@ -104,6 +107,7 @@ function set(file, campo, valor) {
   let v = String(valor ?? "").replace(/[\r\n]+/g, " ").trim();
   if (campo === "titulo") { if (!v) throw new Error("título vazio"); }
   else if (campo === "dificuldade") { const n = Number.parseInt(v, 10); if (!(n >= 1 && n <= 5)) throw new Error("dificuldade de 1 a 5"); v = String(n); }
+  else if (campo === "fase") { if (!FASES.includes(v)) throw new Error(`fase: ${FASES.join(" | ")}`); }
   else throw new Error("campo não permitido");
   const path = join(dir(from), file);
   writeFileSync(path, setFront(readFileSync(path, "utf8"), { [campo]: v, atualizada: today() }));

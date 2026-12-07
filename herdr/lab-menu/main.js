@@ -61,7 +61,8 @@ export default class Laboratorio extends View {
 
   openPath(path) {
     if (!path) return;
-    const win = typeof process !== "undefined" ? process.platform === "win32" : true;
+    // O HERDR não informa o sistema como o Node (process.platform): reconhece o Windows pelo caminho (C:... ou \servidor...).
+    const win = /^[A-Za-z]:[\\/]|^\\\\/.test(String(path));
     exec(win ? "explorer" : "xdg-open", [path]).catch(() => {});
   }
 

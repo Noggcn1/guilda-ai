@@ -485,14 +485,16 @@ export default class Salao extends View {
   // Abre o arquivo da missão (ou a pasta) no programa padrão do sistema.
   openPath(path) {
     if (typeof path !== "string" || !path.startsWith(GUILDA)) return;
-    const win = typeof process !== "undefined" ? process.platform === "win32" : true;
+    // O HERDR não informa o sistema como o Node (process.platform): reconhece o Windows pelo caminho (C:... ou \servidor...).
+    const win = /^[A-Za-z]:[\\/]|^\\\\/.test(String(path));
     exec(win ? "explorer" : "xdg-open", [path]).catch(() => {});
   }
 
   // Abre a pasta do arquivo com ele selecionado (Windows); nos outros sistemas abre a pasta que o contém.
   revealPath(path) {
     if (typeof path !== "string" || !path.startsWith(GUILDA)) return;
-    const win = typeof process !== "undefined" ? process.platform === "win32" : true;
+    // O HERDR não informa o sistema como o Node (process.platform): reconhece o Windows pelo caminho (C:... ou \servidor...).
+    const win = /^[A-Za-z]:[\\/]|^\\\\/.test(String(path));
     if (win) exec("explorer", ["/select,", path.replace(/\//g, "\\")]).catch(() => {});
     else exec("xdg-open", [path.replace(/[\\/][^\\/]*$/, "")]).catch(() => {});
   }

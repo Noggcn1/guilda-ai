@@ -756,7 +756,9 @@ export default class Salao extends View {
       : task.fase === "analise" ? "🔍 análise" : task.fase ? "⚔ execução" : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
-      .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`))
+      .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`));
+    // Segunda linha: do livro em diante (skills e projeto), com o Reabrir sempre no canto direito.
+    const info2 = h_flex().w_full().flex_none().gap(6).items_center().flex_wrap()
       .child(div().id(`log-${task.file}`).flex_none().px(6).py(1).rounded(3).border(1).border_color(EDGE).bg(`${EDGE}1f`).text_size(13).text_color(INK)
         .cursor_pointer().hover((el) => el.bg(`${EDGE}55`)).tooltip("Diário da missão: últimas alterações, threads e próximo passo")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mission-log", kind: "dialog", width: 560, height: 560, props: { path: task.path, titulo: task.titulo } }); })
@@ -764,12 +766,14 @@ export default class Salao extends View {
       .children((task.skills ?? []).map((k) => div().id(`skl-${task.file}-${k}`).flex_none().max_w(320).truncate().px(6).py(1).rounded(3).border(1).border_color(EDGE).text_size(12).text_color(INK)
         .tooltip(`Skill que a missão carrega no início (escolhida pelo Jev):${NL}${usoTxt(k, this.board?.usoSkills)}`).child(`🧰 ${curto(usoTxt(k, this.board?.usoSkills), 60)}`)))
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))
-      .when(done, (el) => el.child(div().flex_1()).child(reopen));
+      .child(div().flex_1())
+      .when(done, (el) => el.child(reopen));
     const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()
       .tooltip("Abrir o pergaminho da missão").on_click(() => this.openPath(task.path))
       .child(div().w(6).flex_none().bg(form.c))
       .child(v_flex().flex_1().min_w(0).px(8).py(5).gap(3)
         .child(info)
+        .child(info2)
         .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(4).border_t(1).border_color(`${EDGE}66`).children(actions))));
     const rows = [div().flex_none().ml(22).mr(10).pb(5).child(card)];
     if (this.delegating?.file !== task.file) return rows;

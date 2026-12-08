@@ -12,10 +12,11 @@
 // (preferência em <herdr>/data/skills-menu/preferencias.json, fora da base: não vai para outras máquinas).
 // Imprime JSON: { skills, acoes, central, automatico }. `--ler` só lê e classifica, sem mover nem linkar.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { folhaDe, lerUso } from "./uso.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.GUILDA_DIR || "__GUILDA_DIR__";
@@ -29,6 +30,30 @@ const PREFS = join(AQUI, "..", "..", "data", "skills-menu", "preferencias.json")
 function lerPrefs() { try { return JSON.parse(readFileSync(PREFS, "utf8")) ?? {}; } catch { return {}; } }
 let AUTO = lerPrefs().centralAutomatica === true;
 const acoes = [];
+const VISTAS = join(dirname(PREFS), "vistas.json");
+
+// Folha de cada skill (regras/skills-uso.md) e, para skill nova (fora das de plugin), sugestão do Jev em segundo
+// plano. Na primeira execução só grava a lista das já vistas: as existentes ficam para o lote do Grimório.
+function folhas(lista) {
+  const uso = lerUso(BASE);
+  for (const s of lista) { s.uso = uso[s.name] ?? null; s.folha = folhaDe(s.uso); }
+  if (SOMENTE_LER) return;
+  let vistas = null;
+  try { vistas = new Set(JSON.parse(readFileSync(VISTAS, "utf8"))); } catch {}
+  const nomes = [...new Set(lista.map((s) => s.name))];
+  if (vistas) {
+    const novas = [...new Set(lista.filter((s) => !vistas.has(s.name) && s.origem !== "plugin" && !s.uso && /^[\w.:-]+$/.test(s.name)).map((s) => s.name))];
+    if (novas.length) {
+      try {
+        spawn(process.execPath, [join(AQUI, "uso.mjs"), "sugerir", ...novas], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        for (const n of novas) acoes.push(`🔮 Jev sugerindo o uso de ${n}`);
+      } catch {}
+    }
+    if (nomes.every((n) => vistas.has(n))) return;
+  }
+  mkdirSync(dirname(VISTAS), { recursive: true });
+  writeFileSync(VISTAS, JSON.stringify([...new Set([...(vistas ?? []), ...nomes])].sort()) + "\n");
+}
 
 const lower = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
 const existe = (p) => { try { lstatSync(p); return true; } catch { return false; } };
@@ -209,6 +234,7 @@ function executar() {
       }
       return { nome, portabilidade: ref.portabilidade, sinais: ref.sinais, ...estado };
     }).sort((a, b) => a.nome.localeCompare(b.nome));
+    folhas(lista);
     const novo = { desativadas, skills };
     const antigo = { desativadas: registro.desativadas ?? {}, skills: registro.skills ?? [] };
     if (!SOMENTE_LER && JSON.stringify(novo) !== JSON.stringify(antigo)) salvar(novo);

@@ -26,6 +26,9 @@ links ou dados pessoais: isso vive na base privada do usuário.
 ## Jev e estrelas
 - Sem modelo mais alto fixo para analisar: o nível é sempre por estrela (★1 a ★5); o Jev (`board.mjs jev`) sugere e a
   tabela "Dificuldade → modelo e fluxo" do `template/AGENTS.md` dá o modelo. Sem Jev, vale o nível da missão.
+- Skills da missão: `board.mjs jev` também escolhe até 2 skills (pré-filtro local em `regras/skills-uso.md` da base);
+  o "quando usar" e as folhas 🍃/🍂/⬜ ficam nesse arquivo, lido e gravado por `herdr/skills-menu/uso.mjs`
+  (`docs/manual-skills-uso.md`). A chamada ao Jev é comum: `herdr/guild-menu/jev.mjs`.
 - Manuais passo a passo (sem dados pessoais): `docs/manual-jev-openrouter.md`, `docs/manual-mcp-discord.md` e `docs/manual-icone-herdr.md`
   (ícone Solarius e script de troca em `herdr/icone/`).
 

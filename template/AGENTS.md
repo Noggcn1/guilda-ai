@@ -37,6 +37,7 @@ tipo: task | estudo | analise | correcao | melhoria
 dificuldade: 1 a 5 (estrelas)
 forma: (vazio ou solo = missão) | dungeon (várias threads) | suporte (apoio a outra pessoa)
 para: (só em suporte) nome da pessoa apoiada
+skills: (opcional, até 2) skills que a missão carrega no início; o Jev escolhe (ver "Skills da missão")
 criada: 2026-12-03
 atualizada: 2026-12-03
 ---
@@ -61,8 +62,9 @@ Por onde o próximo agente continua (atualizado a cada passo e sempre ao pausar)
 Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 
 ## Threads
-(só em dungeon) uma linha por thread: "- [estado] AAAA-MM-DD (agente ★N): foco da thread",
-estado = fazendo | aguardando | concluida; ★N = dificuldade da própria thread (define modelo e nível dela).
+(só em dungeon) uma linha por thread: "- [estado] AAAA-MM-DD (agente ★N +skill): foco da thread",
+estado = fazendo | aguardando | concluida; ★N = dificuldade da própria thread (define modelo e nível dela);
++skill (opcional, até 2) = skills que a thread carrega no início.
 ```
 
 **Forma** (cada uma com a sua cor no painel): **solo** (azul) é a missão comum, de uma pessoa ou IA só; **dungeon**
@@ -111,9 +113,10 @@ Regras do quadro:
 3. Só mova para `concluidas/` com a seção **Resultado** preenchida (o que foi entregue e como verificar).
 4. Não apague tarefas. Uma tarefa abandonada volta para `pendentes/` com o motivo no Andamento.
 5. Em uma dungeon, **threads só nascem quando a pessoa pede à central**. A central acrescenta em `## Threads` a
-   linha `- [aguardando] AAAA-MM-DD (agente ★N): foco`. **Toda thread nova passa pelo Jev:** a central roda
+   linha `- [aguardando] AAAA-MM-DD (agente ★N +skill): foco`. **Toda thread nova passa pelo Jev:** a central roda
    `board.mjs jev <arquivo> "<foco>"`, e as estrelas que ele der ao esforço da thread são o ★N (thread leve fica leve,
-   mesmo numa dungeon difícil); registre no Andamento a nota do Jev. Sem a skill, a chave ou a rede, a central estima
+   mesmo numa dungeon difícil); as skills que ele devolver entram como `+skill` (nenhuma = sem `+`); registre no
+   Andamento a nota do Jev. Sem a skill, a chave ou a rede, a central estima
    pela tabela "Dificuldade → modelo e fluxo" e avisa. Uma missão solo que ganha thread vira dungeon (`forma: dungeon`).
    A pessoa abre a thread pelo painel: embaixo da central, se ela estiver aberta, ou numa aba própria (a central é
    opcional). A thread trabalha só no seu foco e mantém o estado da linha: `[fazendo]`, `[aguardando]` quando depende
@@ -127,6 +130,19 @@ Regras do quadro:
 8. Ao pegar uma tarefa que já tem Andamento, comece pelo **Próximo passo**; não refaça o que o Andamento registra como feito.
 9. Mantenha o Próximo passo atualizado a cada passo relevante, e sempre ao pausar, trocar de agente ou devolver a tarefa para `pendentes/`.
 10. Se outra IA está com a mesma tarefa em andamento (campo `agente` diferente e `atualizada` de hoje), pergunte à pessoa antes de seguir.
+
+## Skills da missão
+
+O "quando usar" de cada skill é definido pela guilda em `regras/skills-uso.md` (uma seção por skill), não só pela
+descrição do autor. Folha no Grimório: 🍃 verde = confirmada pela pessoa; 🍂 amarela = sugerida pelo Jev, falta revisar
+(já conta nas recomendações); ⬜ branca = sem seção (fica fora das recomendações).
+
+- `board.mjs jev` pré-filtra até 5 skills com folha (tipo e palavras-chave) e, na mesma chamada da estrela, o Jev escolhe
+  até 2 (ou nenhuma): a missão grava `skills:` na frontmatter; a thread devolve e a central põe `+skill` na linha.
+- Ao começar, **carregue no início** as skills de `skills:` (ou os `+skill` da sua thread). O painel já põe isso no prompt.
+- Antes de escolher outra skill por conta própria, consulte `regras/skills-uso.md`.
+- Só a pessoa confirma folhas (Grimório ou editando o arquivo): nenhuma IA muda `estado` para `confirmado`.
+- Para o Jev vão só nome, descrição e começo do `SKILL.md`; ele classifica (tipos e áreas), não escreve texto.
 
 ## Dificuldade → modelo e fluxo
 

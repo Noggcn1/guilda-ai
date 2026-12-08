@@ -11,6 +11,21 @@ const FONT = "Cascadia Mono"; // legível; a VGA pixelada cansava a leitura
 const HOME = appHome();
 const SYNC = `${HOME}/mods/skills-menu/sync.mjs`;
 const SHARE = `${HOME}/mods/skills-menu/share.mjs`;
+const USO = `${HOME}/mods/skills-menu/uso.mjs`;
+// Folha do "quando usar" (regras/skills-uso.md da base): verde = confirmado pela pessoa; amarela = sugerido pelo Jev,
+// falta revisar (já conta nas recomendações); branca = vazio (fica fora das recomendações).
+const FOLHAS = {
+  verde: { icon: "🍃", color: "#4fd18b", tip: "Uso confirmado por você" },
+  amarela: { icon: "🍂", color: "#e0b341", tip: "Uso sugerido pelo Jev: falta revisar (já conta nas recomendações)" },
+  branca: { icon: "⬜", color: "#9a9aa8", tip: "Sem uso definido: fica fora das recomendações" },
+};
+const CAMPOS_USO = [
+  ["quando", "Quando usar", "Ex.: tarefas de código; quer a menor mudança que resolve"],
+  ["naoQuando", "Quando não usar", "Ex.: textos, documentos, pesquisa"],
+  ["tipos", "Tipos", "task, estudo, analise, correcao, melhoria (separe por vírgula)"],
+  ["areas", "Áreas", "codigo, revisao, documentos, design, diagrama, dados, pesquisa, web, ensino, skills, planejamento"],
+  ["palavras", "Palavras-chave", "refatorar, bug, simplificar (separe por vírgula)"],
+];
 const BG = "mods/skills-menu/bg.svg";
 const PAGE = 30;
 
@@ -37,6 +52,7 @@ const FILTERS = [
   { id: "central", label: "Central" },
   { id: "pending", label: "Pendentes" },
   { id: "disabled", label: "Desativadas" },
+  { id: "semfolha", label: "⬜ Sem folha" },
 ];
 
 export default class Grimorio extends View {
@@ -51,6 +67,9 @@ export default class Grimorio extends View {
     try { this.groups = new Set(JSON.parse(localStorage.getItem("grupos") || "[]")); } catch { this.groups = new Set(); }
     this.search = InputState.new({ placeholder: "Buscar skill… (nome ou descrição)" });
     this.search.on("change", (_e, cx) => { this.shown = {}; cx.notify(); });
+    // Editor do "quando usar": um aberto por vez, campos reaproveitados.
+    this.editing = null;
+    this.usoInputs = Object.fromEntries(CAMPOS_USO.map(([k, , ph]) => [k, InputState.new({ placeholder: ph })]));
     if (checking()) { this.loading = false; return; }
     this.scan(cx);
     // Relê a cada minuto. Só com a central automática ligada (opcional, por máquina) as skills novas
@@ -117,6 +136,57 @@ export default class Grimorio extends View {
     });
   }
 
+  // Abre o editor do uso da skill, preenchido com o que já existe (ou com a descrição do autor, se vazia).
+  editar(s, key, cx) {
+    if (this.editing?.key === key) { this.editing = null; cx.notify(); return; }
+    const u = s.uso ?? {};
+    const v = { quando: u.quando ?? "", naoQuando: u.naoQuando ?? "", tipos: (u.tipos ?? []).join(", "), areas: (u.areas ?? []).join(", "), palavras: (u.palavras ?? []).join(", ") };
+    for (const [k] of CAMPOS_USO) this.usoInputs[k].set_value(v[k]);
+    this.editing = { key, name: s.name };
+    this.open.add(key);
+    cx.notify();
+  }
+
+  // Roda o uso.mjs (salvar ou sugerir) e relê o Grimório.
+  usar(args, titulo, cx, timeout = 120000) {
+    if (this.busy) return;
+    this.busy = true;
+    if (args[0] === "sugerir") notify({ title: "🔮 Consultando o Jev", body: titulo, level: "info" });
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("node", [USO, ...args], { timeout });
+        const out = JSON.parse(r.stdout || "{}");
+        if (!out.ok) throw new Error(out.error || "falhou");
+        if (args[0] === "salvar") { this.editing = null; notify({ title: `🍃 Uso de ${args[1]} confirmado`, body: "Gravado em regras/skills-uso.md.", level: "success" }); }
+        else notify({ title: `🍂 ${out.gravadas.length} sugestão(ões) do Jev`, body: [out.gravadas.join(", "), ...out.erros].filter(Boolean).join(" · ").slice(0, 300) || "Nada novo para sugerir.", level: out.erros.length ? "warning" : "success" });
+      } catch (e) { notify({ title: "Não consegui gravar o uso", body: String(e.message ?? e).slice(0, 300), level: "error" }); }
+      this.busy = false;
+      this.scan(cx, true);
+    });
+  }
+
+  confirmar(cx) {
+    const v = Object.fromEntries(CAMPOS_USO.map(([k]) => [k, this.usoInputs[k].value().trim()]));
+    this.usar(["salvar", this.editing.name, v.quando, v.naoQuando, v.tipos, v.areas, v.palavras], "", cx);
+  }
+
+  // Lote: só as skills sem folha que não são de plugin (as de plugin, uma a uma pela linha).
+  semFolhaLote() {
+    return [...new Set(this.skills.filter((s) => s.folha === "branca" && s.origem !== "plugin" && s.estado !== "desativada").map((s) => s.name))];
+  }
+
+  editor(s, key, t) {
+    const branca = s.folha === "branca";
+    return v_flex().gap(4).mt(2).p(6).rounded(3).border(1).border_color(`${t.accent}88`).bg(`${t.background}cc`)
+      .children(CAMPOS_USO.map(([k, label]) => h_flex().gap(6).items_center()
+        .child(div().flex_none().w(112).text_size(12).text_color(t.dim).child(label))
+        .child(Input.new(this.usoInputs[k]).flex_1().h(26).px(6).border(1).border_color(t.border).bg(`${t.background}ee`).text_size(13).text_color(t.foreground))))
+      .child(h_flex().gap(6).items_center().flex_wrap().pt(2)
+        .child(this.badge("✓ Confirmar", FOLHAS.verde.color, true, { id: `uc-${key}`, tip: "Grava em regras/skills-uso.md com folha verde", onClick: (cx) => this.confirmar(cx) }))
+        .when(branca, (el) => el.child(this.badge("🔮 Sugerir com o Jev", "#c58bff", false, { id: `us-${key}`, tip: "O Jev classifica tipos e áreas; o texto vem da descrição do autor (folha amarela)", onClick: (cx) => { this.editing = null; this.usar(["sugerir", s.name], s.name, cx); } })))
+        .child(this.badge("Cancelar", t.dim, false, { id: `ux-${key}`, onClick: (cx) => { this.editing = null; cx.notify(); } })));
+  }
+
   matchesFilter(s, f) {
     if (f === "disabled") return s.estado === "desativada";
     if (s.estado === "desativada") return false;
@@ -126,13 +196,14 @@ export default class Grimorio extends View {
     if (f === "shared" && !s.shared) return false;
     if (f === "central" && !s.central) return false;
     if (f === "pending" && !s.pendente) return false;
+    if (f === "semfolha" && s.folha !== "branca") return false;
     return true;
   }
 
   matches(s) {
     if (!this.matchesFilter(s, this.filter)) return false;
     const q = this.search.value().trim().toLowerCase();
-    return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.plugin.toLowerCase().includes(q);
+    return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q) || s.plugin.toLowerCase().includes(q) || (s.uso?.quando ?? "").toLowerCase().includes(q);
   }
 
   count(id) {
@@ -194,6 +265,8 @@ export default class Grimorio extends View {
   row(s, t) {
     const key = `${s.ai}-${s.path}`;
     const opened = this.open.has(key);
+    const folha = FOLHAS[s.folha] ?? FOLHAS.branca;
+    const editando = this.editing?.key === key;
     const ai = AIS[s.ai] ?? AIS.agents;
     const target = this.shareTarget(s);
     const desativada = s.estado === "desativada";
@@ -210,11 +283,18 @@ export default class Grimorio extends View {
       .child(h_flex().id(`sr-${key}`).h(28).px(8).gap(8).items_center().cursor_pointer().hover((e) => e.bg(t.hover))
         .on_click((_e, cx) => { opened ? this.open.delete(key) : this.open.add(key); cx.notify(); })
         .child(div().flex_none().w(46).text_size(11).text_color(ai.color).child(ai.label))
+        .child(div().id(`fo-${key}`).flex_none().text_size(13).cursor_pointer().tooltip(`${folha.tip} · clique para editar`)
+          .on_click((_e, cx) => { cx.stop_propagation(); this.editar(s, key, cx); }).child(folha.icon))
         .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(desativada ? t.dim : t.foreground).child(s.name))
         .children(icons.map(([i, c, tip], n) => div().id(`ic-${key}-${n}`).flex_none().text_size(13).text_color(c).tooltip(tip).child(i)))
         .child(div().flex_none().text_size(12).text_color(t.dim).child(opened ? "▾" : "▸")))
       .when(opened, (el) => el.child(v_flex().px(10).pb(8).pt(2).gap(6)
         .child(div().text_size(13).text_color(t.foreground).child(s.description || "(sem descrição)"))
+        .when(Boolean(s.uso) && !editando, (el) => el.child(v_flex().gap(1).pl(6).border_l(2).border_color(folha.color)
+          .child(div().text_size(12).text_color(folha.color).child(`${folha.icon} Quando usar: ${s.uso.quando || "—"}`))
+          .when(Boolean(s.uso.naoQuando), (el) => el.child(div().text_size(12).text_color(t.dim).child(`Quando não usar: ${s.uso.naoQuando}`)))
+          .child(div().text_size(12).text_color(t.dim).child(`Tipos: ${s.uso.tipos.join(", ") || "—"} · Áreas: ${s.uso.areas.join(", ") || "—"}`))))
+        .when(editando, (el) => el.child(this.editor(s, key, t)))
         .child(h_flex().gap(6).items_center().flex_wrap()
           .child(this.badge(comp.text, comp.color, false, { id: `cp-${key}`, tip: compTip }))
           .when(s.central, (el) => el.child(this.badge("📚 central", "#d9b36a", false, { id: `ce-${key}`, tip: "Guardada na central da guilda; as IAs usam links para ela" })))
@@ -226,6 +306,7 @@ export default class Grimorio extends View {
           .when(Boolean(s.estado), (el) => el.child(this.badge(desativada ? "Reativar" : "Desativar", ai.color, false, {
             id: `toggle-${key}`, tip: `${desativada ? "Reativa" : "Desativa"} a skill no ${ai.label}`,
             onClick: (cx) => this.scan(cx, true, [desativada ? "--reativar" : "--desativar", s.nomeCentral, s.ai]) })))
+          .child(this.badge(editando ? "✎ Fechar editor" : `${folha.icon} ${s.folha === "verde" ? "Editar uso" : s.folha === "amarela" ? "Revisar uso" : "Definir uso"}`, folha.color, false, { id: `ue-${key}`, tip: folha.tip, onClick: (cx) => this.editar(s, key, cx) }))
           .child(this.badge("📂 Abrir pasta", t.dim, false, { id: `op-${key}`, tip: this.folderOf(s.path), onClick: () => this.openFolder(s.path) })))));
   }
 
@@ -233,6 +314,7 @@ export default class Grimorio extends View {
     const t = theme();
     const list = this.skills.filter((s) => this.matches(s));
     const searching = this.search.value().trim() !== "";
+    const lote = this.semFolhaLote();
     const byGroup = new Map();
     for (const s of list) {
       const g = this.groupOf(s);
@@ -250,6 +332,10 @@ export default class Grimorio extends View {
       .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().text_size(18).text_color(t.accent).child("📖 Grimório de Skills"))
+        .when(lote.length > 0, (el) => el.child(div().id("sk-lote").flex_none().px(7).h(26).flex().items_center().rounded(4).border(1).border_color("#c58bff")
+          .text_size(12).text_color("#c58bff").cursor_pointer().hover((e) => e.bg(t.hover))
+          .tooltip(`O Jev classifica (tipos e áreas) as ${lote.length} skills sem folha que não são de plugin: uma chamada por skill. As de plugin, uma a uma pela linha.`)
+          .on_click((_e, cx) => this.usar(["sugerir"], `${lote.length} skills sem folha`, cx, 600000)).child(`🔮 Sugerir em lote (${lote.length})`)))
         .child(div().id("sk-refresh").flex_none().px(6).rounded(3).text_size(18).text_color(t.dim).tooltip("Reler as skills instaladas")
           .hover((e) => e.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.scan(cx)).child("↻")))
       .child(v_flex().flex_none().px(10).py(6).gap(6)

@@ -40,7 +40,7 @@ Para usar como skill do Claude Code, copie/clone este repositório em `~/.claude
 - `template/` — estrutura da base (AGENTS.md, CLAUDE.md, tarefas, regras, contexto, sessões).
 - `modelos/` — modelos de tarefa e de README/AGENTS.md de projeto.
 - `herdr/guild-menu/` — mod do HERDR com o quadro visual. Tem o botão **📜 Documentos**: lista os arquivos que as IAs geram (`documentos/<missão>/`), agrupados pela missão que mandou construir, e abre ao clique.
-- `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base. O `register.mjs` o coloca no layout e na barra de abas.
+- `herdr/skills-menu/` — painel Grimório: lista as skills (Claude, Codex, plugins), mostra compatibilidade, compartilha entre IAs e mantém a central (`sync.mjs`) na base e o "quando usar" de cada skill com folhas 🍃/🍂/⬜ (`uso.mjs`, `regras/skills-uso.md`). O `register.mjs` o coloca no layout e na barra de abas.
 - `herdr/lab-menu/` — painel Laboratório do Alquimista: cria skills e plugins com uma IA conduzindo o ritual (perguntas, melhorias, geração). Guias e roteiro em `template/laboratorio/`.
 - `herdr/register-panels.mjs` — registra Grimório e Laboratório no layout e na barra de abas (idempotente).
 - `herdr/aplicar-patches.mjs` — aplica (idempotente, com backup) as personalizações do layout Traveler: `traveler-agents` (cartão do herói, HP/SP, copia também `statusline.mjs` e `codex-limits.mjs`), `traveler-tabs` (retratos nas abas acompanham o personagem do agente) e `traveler-spaces` (imagem do espaço menor (48 px), sempre um lugar (nunca um personagem), trocável com um clique, e fonte pixelada). O `install.mjs` chama este script; precisa do git no PATH.
@@ -65,5 +65,6 @@ A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skil
 ## Manuais
 
 - [Conectar o Jev pelo OpenRouter](docs/manual-jev-openrouter.md)
+- [Uso das skills: folhas no Grimório e escolha pelo Jev](docs/manual-skills-uso.md)
 - [Conectar o MCP do Discord](docs/manual-mcp-discord.md)
 - [Trocar o ícone do HERDR pelo Solarius](docs/manual-icone-herdr.md) (arquivos em `herdr/icone/`)

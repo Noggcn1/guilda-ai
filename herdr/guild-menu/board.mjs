@@ -5,12 +5,14 @@
 //   node board.mjs move <arquivo> <status>
 //   node board.mjs docs                 -> JSON com os documentos de documentos/<missão>/, agrupados por missão
 //   node board.mjs jev <arquivo> [foco] -> estrelas (1 a 5) que o Jev dá para PLANEJAR a missão (skill jev-openrouter);
-//                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads)
+//                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads).
+//                                          Na mesma chamada escolhe até 2 skills (regras/skills-uso.md): missão grava
+//                                          "skills:" na frontmatter; thread só devolve (a central põe "+skill" na linha)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
-import { homedir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { chamarJev, probNoul } from "./jev.mjs";
+import { instaladas, lerUso } from "../skills-menu/uso.mjs";
 
 const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const STATUS = ["pendentes", "em-andamento", "concluidas"];
@@ -57,14 +59,16 @@ function list() {
       const at = text.search(/^## Threads/m);
       const tail = at >= 0 ? text.slice(at).split(/\r?\n/).slice(1) : [];
       const end = tail.findIndex((l) => /^## /.test(l));
-      // Linha: "- [estado] AAAA-MM-DD (agente ★N): foco" (estado = fazendo | aguardando | concluida; sem estado =
+      // Linha: "- [estado] AAAA-MM-DD (agente ★N +skill): foco" (estado = fazendo | aguardando | concluida; sem estado =
       // aguardando). ★N é a dificuldade da própria thread (define modelo e nível); sem ela, vale a da missão.
+      // +skill (opcional, até 2): skills que a thread carrega no início (escolhidas pelo Jev).
       const lista = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).map((l, i) => {
         const m = l.match(/^\s*-\s+(?:\[(\w+)\]\s*)?(\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?\s*:?\s*(.*)$/);
         const estado = ["fazendo", "aguardando", "concluida"].includes(m?.[1]) ? m[1] : "aguardando";
         const par = (m?.[3] ?? "").trim();
         const d = Number.parseInt(par.match(/★\s*(\d)/)?.[1] ?? "", 10);
-        return { n: i + 1, nome: aventureiro(i + 1), estado, data: m?.[2] ?? "", agente: par.replace(/[,·]?\s*★\s*\d/, "").trim(), dificuldade: d >= 1 && d <= 5 ? d : 0, foco: (m?.[4] ?? l).trim() };
+        const skills = [...par.matchAll(/\+([\w.:-]+)/g)].map((x) => x[1]);
+        return { n: i + 1, nome: aventureiro(i + 1), estado, data: m?.[2] ?? "", agente: par.replace(/[,·]?\s*★\s*\d/, "").replace(/[,·]?\s*\+[\w.:-]+/g, "").trim(), dificuldade: d >= 1 && d <= 5 ? d : 0, skills, foco: (m?.[4] ?? l).trim() };
       });
       const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);
@@ -72,7 +76,7 @@ function list() {
         dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", fase: FASES.includes(fm.fase) ? fm.fase : "", threads, lista,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
-        agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task",
+        agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task", skills: listaSkills(fm.skills),
         atualizada: fm.atualizada || fm.criada || "", mtime: statSync(path).mtimeMs,
       };
     }).sort((a, b) => b.mtime - a.mtime);
@@ -81,6 +85,9 @@ function list() {
   try { projetos = readdirSync(join(ROOT, "projetos"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch {}
   return { root: ROOT, projetos, ...out };
 }
+
+const SKILL_OK = /^[\w.:-]+$/;
+const listaSkills = (v) => String(v ?? "").split(",").map((x) => x.trim()).filter((x) => SKILL_OK.test(x)).slice(0, 2);
 
 function slug(t) {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -116,6 +123,7 @@ function set(file, campo, valor) {
   if (campo === "titulo") { if (!v) throw new Error("título vazio"); }
   else if (campo === "dificuldade") { const n = Number.parseInt(v, 10); if (!(n >= 1 && n <= 5)) throw new Error("dificuldade de 1 a 5"); v = String(n); }
   else if (campo === "fase") { if (!FASES.includes(v)) throw new Error(`fase: ${FASES.join(" | ")}`); }
+  else if (campo === "skills") { v = listaSkills(v).join(", "); }
   else throw new Error("campo não permitido");
   const path = join(dir(from), file);
   writeFileSync(path, setFront(readFileSync(path, "utf8"), { [campo]: v, atualizada: today() }));
@@ -187,6 +195,20 @@ function docs() {
 // ou, com foco, de EXECUTAR uma thread (toda thread nova passa por aqui; as estrelas viram o ★N dela).
 // O painel abre a fase de plano no modelo dessas estrelas (tabela "Dificuldade → modelo" do AGENTS.md), em vez de
 // sempre no mais caro. Sem a skill, a chave ou a rede, dá erro e o painel usa o nível da missão.
+// Pré-filtro local das skills para o Jev: só as instaladas com folha (verde ou amarela) em regras/skills-uso.md.
+// +3 se o tipo da missão está em "tipos"; +1 por palavra-chave ou área encontrada no texto. As 5 maiores (> 0).
+function candidatasSkills(fm, texto) {
+  const norm = (x) => String(x).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  let uso, nomes;
+  try { uso = lerUso(ROOT); nomes = new Map(instaladas().map((s) => [s.name, s.description])); } catch { return []; }
+  const t = norm(texto), tipo = norm(fm.tipo || "task");
+  return Object.entries(uso).filter(([nome]) => nomes.has(nome)).map(([nome, u]) => {
+    let pts = u.tipos.includes(tipo) ? 3 : 0;
+    for (const w of [...u.palavras, ...u.areas]) if (w && t.includes(norm(w))) pts++;
+    return { nome, pts, quando: u.quando, naoQuando: u.naoQuando, descricao: String(nomes.get(nome) ?? "").slice(0, 300) };
+  }).filter((c) => c.pts > 0).sort((a, b) => b.pts - a.pts || a.nome.localeCompare(b.nome)).slice(0, 5);
+}
+
 function jev(file, foco) {
   if (basename(file ?? "") !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
   const from = STATUS.find((s) => existsSync(join(dir(s), file)));
@@ -194,19 +216,6 @@ function jev(file, foco) {
   const text = readFileSync(join(dir(from), file), "utf8");
   const fm = front(text);
   const secao = (nome) => text.match(new RegExp(`^## ${nome}\\s*\\r?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1].trim().slice(0, 1500) ?? "";
-  const skill = [join(ROOT, "skills", "jev-openrouter"), join(homedir(), ".claude", "skills", "jev-openrouter"), join(homedir(), ".codex", "skills", "jev-openrouter")]
-    .find((d) => existsSync(join(d, "scripts", "jev_decide.py")));
-  if (!skill) throw new Error("skill jev-openrouter não instalada");
-  const env = { ...process.env };
-  // O HERDR pode ter aberto antes de a chave ser criada: no Windows, lê a variável do usuário direto do registro.
-  if (!env.OPENROUTER_API_KEY && process.platform === "win32") {
-    const r = spawnSync("reg", ["query", "HKCU\\Environment", "/v", "OPENROUTER_API_KEY"], { encoding: "utf8" });
-    const m = r.stdout?.match(/OPENROUTER_API_KEY\s+REG_\w+\s+(.+?)\s*$/m);
-    if (m) env.OPENROUTER_API_KEY = m[1];
-  }
-  if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY não definida");
-  const py = ["python3", "python", "py"].find((p) => spawnSync(p, ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" }).stdout?.trim() === "3");
-  if (!py) throw new Error("Python 3 não encontrado");
   foco = String(foco ?? "").replace(/\s+/g, " ").trim();
   const thread = foco ? {
     fase: "One thread of this mission: an agent does ONLY this focus, in a fresh conversation, with the mission file as context.",
@@ -228,12 +237,23 @@ function jev(file, foco) {
       },
     },
   };
-  const r = spawnSync(py, [join(skill, "scripts", "jev_decide.py"), "--request-file", "-", "--timeout", "40"], { input: JSON.stringify(pedido), encoding: "utf8", env, timeout: 50000 });
-  if (r.status !== 0) throw new Error((r.stderr || String(r.error ?? "Jev falhou")).trim().slice(0, 300));
-  const out = JSON.parse(r.stdout);
+  // Skills candidatas (até 5, pré-filtro local): o Jev diz, na mesma chamada, se cada uma ajuda (noul).
+  const candidatas = candidatasSkills(fm, [fm.titulo, secao("Objetivo"), secao("Contexto"), foco].join(" "));
+  // Os dados das skills vão no state (o Jev discrimina bem assim); cada pergunta só aponta para uma delas.
+  if (candidatas.length) pedido.state.skills_candidatas = Object.fromEntries(candidatas.map((c, i) => [`skill_${i + 1}`, { name: c.nome, description: c.descricao, quando_usar: c.quando, quando_nao_usar: c.naoQuando }]));
+  candidatas.forEach((_c, i) => {
+    pedido.questions[`skill_${i + 1}`] = { type: "noul", instructions: `skill_${i + 1} (see skills_candidatas) is relevant to ${thread ? "this thread's focus: the agent doing it" : "this mission: the agents planning and executing it"} would benefit from loading it at the start.` };
+  });
+  const out = chamarJev(pedido, { root: ROOT, timeout: 60 });
   const nota = out.answers?.estrelas?.score;
   if (typeof nota !== "number") throw new Error("Jev sem nota");
-  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+  const skills = candidatas.map((c, i) => ({ nome: c.nome, p: probNoul(out.answers?.[`skill_${i + 1}`]) ?? 0 }))
+    .filter((c) => c.p >= 0.6).sort((a, b) => b.p - a.p).slice(0, 2).map((c) => c.nome);
+  if (!foco) {
+    const path = join(dir(from), file);
+    writeFileSync(path, setFront(readFileSync(path, "utf8"), { skills: skills.join(", ") }));
+  }
+  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
 }
 
 

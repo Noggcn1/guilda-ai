@@ -120,7 +120,8 @@ Regras do quadro:
    Andamento a nota do Jev. Sem a skill, a chave ou a rede, a central estima
    pela tabela "Dificuldade → modelo e fluxo" e avisa. Uma missão solo que ganha thread vira dungeon (`forma: dungeon`).
    A pessoa abre a thread pelo painel: embaixo da central, se ela estiver aberta, ou numa aba própria (a central é
-   opcional). A thread trabalha só no seu foco e mantém o estado da linha: `[fazendo]`, `[aguardando]` quando depende
+   opcional). Na aba da central ficam até 2 threads à vista, lado a lado; as outras continuam rodando, aparecem na
+   lateral (cartão com a missão) e voltam para a aba da missão ao clicar no cartão. A thread trabalha só no seu foco e mantém o estado da linha: `[fazendo]`, `[aguardando]` quando depende
    da pessoa e `[concluida]` ao terminar. Ao concluir, escreve no Andamento
    `- AAAA-MM-DD (agente): Relatório da thread N: <o que foi entregue e onde>`; o painel avisa a central, que atualiza
    Andamento e Próximo passo. No painel: ⚔ Em combate, ⏳ Aguardando ordens e 🏆 Conquistada; o 🧭 Diário mostra

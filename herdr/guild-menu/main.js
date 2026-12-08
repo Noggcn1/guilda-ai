@@ -24,7 +24,7 @@ const HOME = appHome();
 const BOARD = `${HOME}/mods/guild-menu/board.mjs`;
 const BG = "mods/guild-menu/bg.svg";
 // Sede da guilda: tarefas, regras e contexto compartilhado (ver AGENTS.md lá dentro).
-const GUILDA = "D:\\Guilda AI";
+const GUILDA = "__GUILDA_DIR__";
 const COLUMNS = [
   { id: "pendentes", label: "MISSÕES ABERTAS" },
   { id: "em-andamento", label: "EM CAMPANHA" },

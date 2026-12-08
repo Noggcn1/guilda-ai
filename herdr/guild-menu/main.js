@@ -681,17 +681,26 @@ export default class Salao extends View {
     const threads = lista.map((th, i) => {
       const est = ESTADOS[this.threadEstado(task, th)] ?? ESTADOS.aguardando;
       const last = i === lista.length - 1;
-      return node(`th-${task.file}-${th.n}`, last ? "└─" : "├─", [
+      // Duas linhas: nome, IA, estrelas e estado em cima; a tarefa da thread embaixo, como subtítulo.
+      return v_flex().id(`th-${task.file}-${th.n}`).flex_none().py(3).pl(4).pr(8).gap(1).rounded(3)
+        .cursor_pointer().hover((el) => el.bg("#000000cc")).tooltip(th.foco || "—")
+        .on_click((_e, cx) => { cx.stop_propagation(); this.openThread(task, th, cx); })
+        .child(h_flex().w_full().gap(6).items_center()
+          .child(div().flex_none().w(22).text_size(13).text_color(t.dim).child(last ? "└─" : "├─"))
+          .children([
         div().flex_none().text_size(13).text_color(t.foreground).child(th.nome ?? `Thread ${th.n}`),
-        div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(th.foco || "—"),
+        div().flex_1(),
         div().flex_none().text_size(11).text_color(t.dim).child(th.agente),
         ...(th.skills?.length ? [div().id(`sk-${task.file}-${th.n}`).flex_none().text_size(11).text_color("#4fd18b").tooltip(`Skills que a thread carrega no início:${NL}${th.skills.map((k) => `• ${usoTxt(k, this.board?.usoSkills)}`).join(NL)}`).child(`🧰 ${th.skills.join(", ")}`)] : []),
         div().id(`dif-${task.file}-${th.n}`).flex_none().text_size(11).text_color(GOLD)
           .tooltip(`Dificuldade da thread: define o modelo e o nível dela${th.dificuldade ? "" : " (sem ★ na linha: vale a da missão)"}`)
           .child("★".repeat(th.dificuldade || task.dificuldade || 0)),
-        div().id(`est-${task.file}-${th.n}`).flex_none().px(6).rounded(3).border(1).border_color(est.c).text_size(12).text_color(est.c).tooltip(est.tip).child(est.label),
-      ], live ? "Abrir esta thread embaixo da central" : "Abrir esta thread numa aba própria (a central é opcional)",
-      (cx) => this.openThread(task, th, cx));
+        div().id(`est-${task.file}-${th.n}`).flex_none().px(6).rounded(3).border(1).border_color(est.c).text_size(12).text_color(est.c).tooltip(est.tip).child(est.label)
+          ]))
+        .child(h_flex().w_full().gap(6)
+          .child(div().flex_none().w(22).text_size(13).text_color(t.dim).child(last ? "" : "│"))
+          .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child(th.foco || "—")));
+
     });
     return v_flex().id(`tree-${task.file}`).flex_none().mx(10).mb(6).ml(22).px(6).py(4).border_l(2).border_color(`${FORM.dungeon.bright}88`)
       .bg(`${t.background}dd`)

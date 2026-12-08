@@ -23,6 +23,11 @@ links ou dados pessoais: isso vive na base privada do usuário.
 - `herdr/guild-menu/` — mod do painel. Os marcadores `__GUILDA_DIR__` e `__CLOUD_CWD__` são
   trocados pelo instalador; não coloque caminhos fixos.
 
+## Jev e estrelas
+- Sem modelo mais alto fixo para analisar: o nível é sempre por estrela (★1 a ★5); o Jev (`board.mjs jev`) sugere e a
+  tabela "Dificuldade → modelo e fluxo" do `template/AGENTS.md` dá o modelo. Sem Jev, vale o nível da missão.
+- Manuais passo a passo (sem dados pessoais): `docs/manual-jev-openrouter.md` e `docs/manual-mcp-discord.md`.
+
 ## Armadilhas
 - No Windows, `fs.cpSync` derruba o Node: use a cópia manual do `install.mjs`.
 - Ao editar o `main.js`, reinstale com `install.mjs` e rode o `check`; o HERDR aplica o mod ao reiniciar (`herdr-app do app.restart`).

@@ -100,6 +100,10 @@ pesado da análise) e modelo de execução (★1 leve; ★2 a ★5 executam no m
 dungeon, a central (que planeja e coordena) também abre no nível do Jev; as threads seguem o nível delas. As estrelas
 do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 
+**Jev e estrelas:** não existe regra de sempre pegar o modelo mais alto para analisar. O nível é sempre por
+estrela (★1 a ★5, nunca fora disso): o Jev sugere as estrelas e a tabela "Dificuldade → modelo e fluxo" dá o modelo.
+Como conectar: `docs/manual-jev-openrouter.md` da skill guilda-ai (MCP do Discord: `docs/manual-mcp-discord.md`).
+
 Regras do quadro:
 
 1. Ao pegar uma tarefa, mova-a para `em-andamento/`, preencha `agente` e atualize `atualizada`.

@@ -1,5 +1,52 @@
+diff --git a/lib.js b/lib.js
+index 31c120b..0cb7ebb 100644
+--- a/lib.js
++++ b/lib.js
+@@ -186,11 +186,18 @@ export function parseCache(text) {
+   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
+   return {
+     updatedAt,
+-    hp: pct(data.contextRemainingPct),
+-    sp: pct(data.fiveHourRemainingPct),
++    // HP: quanto sobra da semana (100 − % usado na janela de 7 dias). SP: disponível na janela de 5 horas.
++    hp: pct(data.weeklyUsedPct) === null ? null : 100 - data.weeklyUsedPct,
++    // Logo depois de renovar o Claude omite five_hour: janela nova, nada usado ainda.
++    sp: pct(data.fiveHourRemainingPct) ?? (pct(data.weeklyUsedPct) === null ? null : 100),
++    hpReset: resetAt(data.weeklyResetsAt),
++    spReset: resetAt(data.fiveHourResetsAt),
+     name: cleanName(data.sessionName),
+     model: cleanModel(data.model),
+     effort: cleanModel(data.effort),
++    tokens: typeof data.tokens === "number" && Number.isFinite(data.tokens) && data.tokens >= 0 ? data.tokens : null,
++    sessionFivePct: typeof data.sessionFivePct === "number" ? data.sessionFivePct : null,
++    sessionWeekPct: typeof data.sessionWeekPct === "number" ? data.sessionWeekPct : null,
+   };
+ }
+ 
+@@ -204,6 +211,21 @@ export function modelText(model, effort) {
+ 
+ // 一條 HP/SP 條要畫的東西：沒有數字（或沒有時間戳）就顯示「—」且不填色；
+ // 過舊只加標記，數字照實顯示，不改寫成別的值。
++function resetAt(v) {
++  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
++}
++
++// Tempo até a janela renovar, curto: "2h10", "35min", "3d4h". null sem horário ou já passado.
++export function untilText(resetsAt, now) {
++  if (typeof resetsAt !== "number" || typeof now !== "number") return null;
++  const s = resetsAt - now;
++  if (!(s > 0)) return null;
++  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
++  if (d > 0) return `${d}d${h % 24}h`;
++  if (h > 0) return `${h}h${String(m % 60).padStart(2, "0")}`;
++  return `${Math.max(m, 1)}min`;
++}
++
+ export function gauge(value, updatedAt, now) {
+   const p = pct(value);
+   const at =
 diff --git a/main.js b/main.js
-index f0e9905..14c3cf9 100644
+index f0e9905..25414d7 100644
 --- a/main.js
 +++ b/main.js
 @@ -2,8 +2,8 @@
@@ -23,7 +70,7 @@ index f0e9905..14c3cf9 100644
 +const MISSIONS_FILE = `${appHome()}/data/guild-menu/missoes-abertas.json`;
 +export const FONT = "Pixelated MS Sans Serif";
 +const JOB_LIST = ["apothecary", "cleric", "dancer", "hunter", "merchant", "scholar", "thief", "warrior"];
-+const JOB_NAMES = { apothecary: "Boticário", cleric: "Clériga", dancer: "Dançarina", hunter: "Caçador", merchant: "Mercador", scholar: "Estudioso", thief: "Ladra", warrior: "Guerreiro" };
++const JOB_NAMES = { apothecary: "Boticário", cleric: "Clériga", dancer: "Cigana", hunter: "Caçador", merchant: "Mercador", scholar: "Mago", thief: "Assassino", warrior: "Guerreiro" };
 +
 +// Borda e cor do status: verde disponível, azul trabalhando, vermelho esgotado, laranja aguardando você.
 +function stateOf(a, exhausted, t) {
@@ -209,7 +256,7 @@ index f0e9905..14c3cf9 100644
        cx.notify();
      });
    }
-@@ -211,56 +299,206 @@ export default class Traveler extends View {
+@@ -211,56 +299,200 @@ export default class Traveler extends View {
      return out;
    }
  
@@ -334,8 +381,6 @@ index f0e9905..14c3cf9 100644
 +    const hpVal = a.app !== "codex" && cache && cache.hpReset && now >= cache.hpReset ? 100 : cache?.hp ?? null;
 +    const spVal = a.app !== "codex" && cache && cache.spReset && now >= cache.spReset ? 100 : cache?.sp ?? null;
 +    const src = isClaude(a) ? own : a.app === "codex" ? this.codexAcct : null;
-+    const tokens = src?.tokens ?? null;
-+    const gasto5 = src?.sessionFivePct ?? null, gastoSem = src?.sessionWeekPct ?? null;
 +    const hp = gauge(hpVal, cache ? cache.updatedAt : null, now);
 +    const sp = gauge(spVal, cache ? cache.updatedAt : null, now);
 +    const exhausted = hpVal === 0 || spVal === 0;
@@ -426,11 +471,7 @@ index f0e9905..14c3cf9 100644
 +          .when((isClaude(a) || a.app === "codex") && !mission && this.picking === a.address, (el) => el.child(this.chooser(a, cache, t)))
 +          .when(Boolean(label?.builder) && a.app !== "codex" && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))
 +          // OpenCode não tem fonte de HP/SP (sem barras vazias); o Codex tem, via codex-limits.mjs.
-+          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip)))
-+          // Rodapé: total de tokens da sessão (Claude: desta aba; Codex: da sessão mais recente dele).
-+          .when(tokens !== null, (el) => el.child(div().id(`tok-${a.address}`).w_full().text_size(12).text_color(t.dim).font_family(PICK_FONT)
-+            .tooltip(`${a.app === "codex" ? "Sessão mais recente do Codex" : "Esta sessão"}: ${fmtTokens(tokens)} tokens (entrada + saída)${gasto5 === null ? "" : `, que gastaram ${fmtPct(gasto5)}% da sua janela de 5h e ${fmtPct(gastoSem ?? 0)}% da semana`}. O SP mostra quanto ainda resta.`)
-+            .child(gasto5 === null ? `🪙 ${fmtTokens(tokens)} tokens` : `🪙 ${fmtPct(gasto5)}% da janela 5h · ${fmtTokens(tokens)}`))),
++          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip))),
        );
    }
  
@@ -439,50 +480,3 @@ index f0e9905..14c3cf9 100644
    render(cx) {
      const t = theme();
      const list = agents();
-diff --git a/lib.js b/lib.js
-index 31c120b..0cb7ebb 100644
---- a/lib.js
-+++ b/lib.js
-@@ -186,11 +186,18 @@ export function parseCache(text) {
-   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
-   return {
-     updatedAt,
--    hp: pct(data.contextRemainingPct),
--    sp: pct(data.fiveHourRemainingPct),
-+    // HP: quanto sobra da semana (100 − % usado na janela de 7 dias). SP: disponível na janela de 5 horas.
-+    hp: pct(data.weeklyUsedPct) === null ? null : 100 - data.weeklyUsedPct,
-+    // Logo depois de renovar o Claude omite five_hour: janela nova, nada usado ainda.
-+    sp: pct(data.fiveHourRemainingPct) ?? (pct(data.weeklyUsedPct) === null ? null : 100),
-+    hpReset: resetAt(data.weeklyResetsAt),
-+    spReset: resetAt(data.fiveHourResetsAt),
-     name: cleanName(data.sessionName),
-     model: cleanModel(data.model),
-     effort: cleanModel(data.effort),
-+    tokens: typeof data.tokens === "number" && Number.isFinite(data.tokens) && data.tokens >= 0 ? data.tokens : null,
-+    sessionFivePct: typeof data.sessionFivePct === "number" ? data.sessionFivePct : null,
-+    sessionWeekPct: typeof data.sessionWeekPct === "number" ? data.sessionWeekPct : null,
-   };
- }
- 
-@@ -204,6 +211,21 @@ export function modelText(model, effort) {
- 
- // 一條 HP/SP 條要畫的東西：沒有數字（或沒有時間戳）就顯示「—」且不填色；
- // 過舊只加標記，數字照實顯示，不改寫成別的值。
-+function resetAt(v) {
-+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
-+}
-+
-+// Tempo até a janela renovar, curto: "2h10", "35min", "3d4h". null sem horário ou já passado.
-+export function untilText(resetsAt, now) {
-+  if (typeof resetsAt !== "number" || typeof now !== "number") return null;
-+  const s = resetsAt - now;
-+  if (!(s > 0)) return null;
-+  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
-+  if (d > 0) return `${d}d${h % 24}h`;
-+  if (h > 0) return `${h}h${String(m % 60).padStart(2, "0")}`;
-+  return `${Math.max(m, 1)}min`;
-+}
-+
- export function gauge(value, updatedAt, now) {
-   const p = pct(value);
-   const at =

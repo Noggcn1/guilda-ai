@@ -1,0 +1,62 @@
+# Manual: conectar o Jev (TypeSafe) pelo OpenRouter
+
+O Jev dá julgamentos estruturados (por exemplo, de ★1 a ★5) pelo endpoint *Decisions* do OpenRouter. A guilda usa
+o Jev para escolher o nível da fase de plano de uma missão e o ★N de cada thread nova de dungeon.
+Nenhuma chave ou dado pessoal vai neste arquivo.
+
+## 1. Criar a chave no OpenRouter
+
+1. Crie a conta em [openrouter.ai](https://openrouter.ai) e adicione créditos (o Jev cobra por chamada, centavos).
+2. **Settings → Keys → Create Key**. Copie a chave (`sk-or-...`). Se quiser, defina um limite de gasto nela.
+
+## 2. Guardar a chave como variável de ambiente
+
+Windows (PowerShell, variável do usuário):
+
+```powershell
+[Environment]::SetEnvironmentVariable("OPENROUTER_API_KEY", "<cole-a-chave>", "User")
+```
+
+Linux/macOS: exporte `OPENROUTER_API_KEY` no perfil do shell ou use um gerenciador de segredos.
+Reabra terminal e HERDR. (No Windows, o painel da guilda também lê a variável direto do registro do usuário.)
+
+## 3. Instalar a skill `jev-openrouter`
+
+Pré-requisitos: Git e Python 3.
+
+```bash
+npx skills add alexadark/jev-openrouter-skill --skill jev-openrouter
+# ou, manual:
+git clone https://github.com/alexadark/jev-openrouter-skill ~/.claude/skills/jev-openrouter   # Claude Code
+git clone https://github.com/alexadark/jev-openrouter-skill ~/.codex/skills/jev-openrouter    # Codex
+```
+
+O painel procura a skill em `<base>/skills/jev-openrouter`, `~/.claude/skills/jev-openrouter` ou
+`~/.codex/skills/jev-openrouter` (precisa de `scripts/jev_decide.py`).
+
+## 4. Testar
+
+```bash
+python3 <pasta-da-skill>/scripts/jev_decide.py --dry-run --request-file pedido.json   # valida sem gastar
+node <herdr>/mods/guild-menu/board.mjs jev <arquivo-da-missao>.md                     # nota real de ★1 a ★5
+```
+
+A resposta traz `estrelas` (1 a 5), a nota bruta, a confiança e o custo.
+
+## 5. Como a guilda usa as estrelas
+
+- **Plano (Solo) e central da dungeon:** abrem no modelo das estrelas que o Jev der ao plano, pela tabela
+  "Dificuldade → modelo e fluxo" do `AGENTS.md`. Não existe regra de sempre usar o modelo mais alto para analisar.
+- **Thread nova:** `board.mjs jev <arquivo> "<foco>"`; as estrelas viram o ★N da thread.
+- **Execução:** thread leve, no máximo no modelo do ★3.
+- O Jev só sugere: as estrelas dele não mudam a `dificuldade` da missão.
+- Sem a skill, a chave ou a rede, o painel usa o nível da missão e avisa.
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| `OPENROUTER_API_KEY não definida` | variável criada depois de abrir o HERDR: reabra-o |
+| `skill jev-openrouter não instalada` | pasta da skill fora dos caminhos acima ou sem `scripts/jev_decide.py` |
+| `Python 3 não encontrado` | instale o Python 3 e deixe `python`/`py` no PATH |
+| erro 402/401 | sem créditos ou chave revogada no OpenRouter |

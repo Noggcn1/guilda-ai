@@ -760,7 +760,7 @@ export default class Salao extends View {
       .child(div().id(`log-${task.file}`).flex_none().px(6).py(1).rounded(3).border(1).border_color(EDGE).bg(`${EDGE}1f`).text_size(13).text_color(INK)
         .cursor_pointer().hover((el) => el.bg(`${EDGE}55`)).tooltip("Diário da missão: últimas alterações, threads e próximo passo")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mission-log", kind: "dialog", width: 560, height: 560, props: { path: task.path, titulo: task.titulo } }); })
-        .child("📖 Diário"))
+        .child("📖"))
       .children((task.skills ?? []).map((k) => div().id(`skl-${task.file}-${k}`).flex_none().max_w(320).truncate().px(6).py(1).rounded(3).border(1).border_color(EDGE).text_size(12).text_color(INK)
         .tooltip(`Skill que a missão carrega no início (escolhida pelo Jev):${NL}${usoTxt(k, this.board?.usoSkills)}`).child(`🧰 ${curto(usoTxt(k, this.board?.usoSkills), 60)}`)))
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))

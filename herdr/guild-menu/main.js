@@ -60,6 +60,8 @@ function nivel(d) {
 // Execução segue o plano pronto: não precisa de modelo pesado (★4/★5 executam como ★3).
 const EXECUCAO_MAX = 3;
 // Skills escolhidas pelo Jev (board.mjs jev): a IA carrega no início (regras/skills-uso.md diz quando usar cada uma).
+// Aviso ao iniciar: quais skills a IA vai carregar (ou que nenhuma foi escolhida).
+const avisarSkills = (titulo, skills) => notify({ title: skills?.length ? `🧰 Skills: ${skills.join(", ")}` : "🧰 Nenhuma skill escolhida", body: `${titulo}: ${skills?.length ? "a IA carrega no início (regras/skills-uso.md)." : "o Jev não viu skill que ajude nesta missão."}`, level: "info" });
 const carregar = (skills) => (skills?.length ? ` Carregue no início as skills: ${skills.join(", ")} (veja regras/skills-uso.md).` : "");
 
 function heroArgv(agent, task, prompt) {
@@ -241,6 +243,7 @@ export default class Salao extends View {
     const arq = `tarefas/${task.status}/${task.file}`;
     const prompt = `Você é ${th.nome}, a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco.${carregar(th.skills)} Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
     const argv = heroArgv(ag, { dificuldade: d }, prompt);
+    avisarSkills(`${th.nome ?? `Thread ${th.n}`} · ${task.titulo}`, th.skills);
     const antes = new Set(terminals().map((x) => x.address));
     if (tab) {
       this.focusCentral(task);
@@ -330,6 +333,7 @@ export default class Salao extends View {
     notify({ title: "🔮 Consultando o Jev", body: `${task.titulo}: avaliando a complexidade do plano.`, level: "info" });
     try {
       const j = await this.board_(["jev", task.file], 80000);
+      avisarSkills(task.titulo, j.skills);
       return { d: j.estrelas, nota: `o Jev avaliou o plano em ★${j.estrelas}`, skills: j.skills ?? [] };
     } catch (e) {
       notify({ title: "Jev não respondeu: plano no nível da missão", body: String(e.message ?? e).slice(0, 200), level: "warning" });
@@ -363,6 +367,7 @@ export default class Salao extends View {
       const arq = `tarefas/em-andamento/${task.file}`;
       const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.${carregar(task.skills)}`;
       const argv = heroArgv(ag, { dificuldade: d }, ordem);
+      avisarSkills(task.titulo, task.skills);
       const tab = this.missionTab(task);
       const antes = new Set(terminals().map((x) => x.address));
       if (tab) { this.focusCentral(task); run("terminal.open", { argv, folder: GUILDA, place: "down", name: "⚔ Execução" }); }
@@ -464,7 +469,7 @@ export default class Salao extends View {
       return;
     }
     const prompt = `Pegue a tarefa ${arq} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    if (task.forma !== "dungeon") { this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt + carregar(task.skills))); return; }
+    if (task.forma !== "dungeon") { avisarSkills(task.titulo, task.skills); this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt + carregar(task.skills))); return; }
     cx.spawn(async () => {
       const { d, nota, skills } = await this.nivelPlano(task);
       this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)${carregar(skills)}`), task.dificuldade);
@@ -672,6 +677,7 @@ export default class Salao extends View {
         div().flex_none().text_size(13).text_color(t.foreground).child(th.nome ?? `Thread ${th.n}`),
         div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(th.foco || "—"),
         div().flex_none().text_size(11).text_color(t.dim).child(th.agente),
+        ...(th.skills?.length ? [div().id(`sk-${task.file}-${th.n}`).flex_none().text_size(11).text_color("#4fd18b").tooltip("Skills que a thread carrega no início").child(`🧰 ${th.skills.join(", ")}`)] : []),
         div().id(`dif-${task.file}-${th.n}`).flex_none().text_size(11).text_color(GOLD)
           .tooltip(`Dificuldade da thread: define o modelo e o nível dela${th.dificuldade ? "" : " (sem ★ na linha: vale a da missão)"}`)
           .child("★".repeat(th.dificuldade || task.dificuldade || 0)),
@@ -730,6 +736,8 @@ export default class Salao extends View {
         .cursor_pointer().hover((el) => el.bg(`${EDGE}55`)).tooltip("Diário da missão: últimas alterações, threads e próximo passo")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mission-log", kind: "dialog", width: 560, height: 560, props: { path: task.path, titulo: task.titulo } }); })
         .child("🧭 Diário"))
+      .when(Boolean(task.skills?.length), (el) => el.child(div().id(`skl-${task.file}`).flex_none().px(6).py(1).rounded(3).border(1).border_color(EDGE).text_size(12).text_color(INK)
+        .tooltip("Skills que a missão carrega no início (escolhidas pelo Jev; ver regras/skills-uso.md)").child(`🧰 ${task.skills.join(", ")}`)))
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))
       .when(done, (el) => el.child(div().flex_1()).child(reopen));
     const card = h_flex().id(`task-${task.file}`).flex_none().bg(paper).border(1).border_color(EDGE).cursor_pointer()

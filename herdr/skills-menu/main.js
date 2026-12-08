@@ -249,7 +249,7 @@ export default class Grimorio extends View {
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_1().text_size(18).text_color(t.accent).child(h_flex().gap(6).items_center().child(image("mods/traveler-tabs/art/changes.png").size(24).flex_none()).child("Grimório de Skills")))
+        .child(div().flex_1().text_size(18).text_color(t.accent).child("📖 Grimório de Skills"))
         .child(div().id("sk-refresh").flex_none().px(6).rounded(3).text_size(18).text_color(t.dim).tooltip("Reler as skills instaladas")
           .hover((e) => e.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.scan(cx)).child("↻")))
       .child(v_flex().flex_none().px(10).py(6).gap(6)

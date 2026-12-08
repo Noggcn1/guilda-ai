@@ -168,7 +168,7 @@ export default class Laboratorio extends View {
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)
       .child(salao())
       .child(h_flex().h(42).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_1().text_size(18).text_color(t.accent).child(h_flex().gap(6).items_center().child(image("mods/traveler-tabs/art/files.png").size(24).flex_none()).child("Laboratório do Alquimista")))
+        .child(div().flex_1().text_size(18).text_color(t.accent).child("⚗ Laboratório do Alquimista"))
         .child(div().id("lab-folder").flex_none().px(5).rounded(3).text_size(16).text_color(t.dim).tooltip("Abrir a pasta do laboratório")
           .hover((el) => el.bg(t.hover).text_color(t.foreground)).on_click(() => this.openPath(this.data?.lab ?? GUILDA)).child("📂")))
       .child(v_flex().flex_1().min_h(0).py(4).gap(1).overflow_y_scrollbar().mode("always").children(body));

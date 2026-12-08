@@ -11,9 +11,9 @@ import { join } from "node:path";
 
 const home = process.argv[2] ?? join(homedir(), ".config", "herdr-app");
 const PANELS = [
-  { id: "guild", mod: "guild-menu", label: "Salão da Guilda", icon: "mods/traveler-tabs/art/inbox.png" },
-  { id: "skills", mod: "skills-menu", label: "Grimório", icon: "mods/traveler-tabs/art/changes.png" },
-  { id: "lab", mod: "lab-menu", label: "Laboratório", icon: "mods/traveler-tabs/art/files.png" },
+  { id: "guild", mod: "guild-menu", label: "Salão da Guilda", icon: "⚔" },
+  { id: "skills", mod: "skills-menu", label: "Grimório", icon: "📖" },
+  { id: "lab", mod: "lab-menu", label: "Laboratório", icon: "⚗" },
 ];
 const bakDir = join(home, "backups-guilda");
 const backup = (file, nome) => { mkdirSync(bakDir, { recursive: true }); copyFileSync(file, join(bakDir, `${nome}.bak-${Date.now()}`)); };
@@ -64,12 +64,16 @@ if (existsSync(tabsFile)) {
     const linha = t.match(/const enabled = .*;/);
     if (linha && !linha[0].includes(`"${p.id}"`)) t = t.replace(linha[0], linha[0].replace(/\];$/, `, "${p.id}"];`));
     // botão
+    // Botão já registrado com outro ícone ou nome: atualiza a linha.
+    t = t.replace(new RegExp(`\\.child\\(panelButton\\("${p.id}",[^\\n]*\\)\\)`),`.child(panelButton("${p.id}", "${p.label}", "${p.icon}"))`);
     if (!t.includes(`panelButton("${p.id}"`)) {
       if (!anterior.test(t)) { console.log(`traveler-tabs: âncora não encontrada para ${p.id}; botão não registrado.`); break; }
       t = t.replace(anterior, (m, nl) => `${m.replace(/\r?\n$/, "")}${nl}      .child(panelButton("${p.id}", "${p.label}", "${p.icon}"))${nl}`);
     }
     anterior = new RegExp(`\\.child\\(panelButton\\("${p.id}",[^\\n]*\\)\\)(\\r?\\n)`);
   }
+  // Ícone que não é arquivo (emoji): o botão mostra só o ícone e o nome vira dica.
+  t = t.replace(".child(image(icon).size(20).flex_none()).child(label);", '.when(!icon.includes("/"), el => el.tooltip(label).child(div().text_size(16).child(icon))).when(icon.includes("/"), el => el.child(image(icon).size(20).flex_none()).child(label));');
   // Tira o botão e o item "inbox" da lista de painéis habilitados.
   t = t.replace(/^[^\n]*panelButton\("inbox"[^\n]*\r?\n/gm, "");
   t = t.replace(/const enabled = [^\n]*/, (l) => l.replace(/"inbox",\s*/g, "").replace(/,\s*"inbox"/g, ""));

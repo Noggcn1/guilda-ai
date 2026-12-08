@@ -236,14 +236,14 @@ export default class Salao extends View {
     const ag = /codex/i.test(th.agente) ? "codex" : "claude";
     const d = th.dificuldade || task.dificuldade || 0;
     const arq = `tarefas/${task.status}/${task.file}`;
-    const prompt = `Você é a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco. Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
+    const prompt = `Você é ${th.nome}, a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco. Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
     const argv = heroArgv(ag, { dificuldade: d }, prompt);
     const antes = new Set(terminals().map((x) => x.address));
     if (tab) {
       this.focusCentral(task);
-      run("terminal.open", { argv, folder: GUILDA, place: "down", name: `Thread ${th.n}` });
+      run("terminal.open", { argv, folder: GUILDA, place: "down", name: th.nome ?? `Thread ${th.n}` });
     } else {
-      run("tab.new", { folder: GUILDA, argv, name: [...`🧵${th.n} ${task.titulo}`].slice(0, 24).join("") });
+      run("tab.new", { folder: GUILDA, argv, name: [...`🧵${th.nome ?? th.n} ${task.titulo}`].slice(0, 24).join("") });
     }
     // Guarda qual terminal é esta thread (estado no painel, trava no cartão e volta a ela depois).
     const key = this.threadKey(task, th.n);
@@ -288,7 +288,7 @@ export default class Salao extends View {
       if (th.estado !== "concluida" || antes[k] === undefined || antes[k] === "concluida") continue;
       const central = this.centralPane(task);
       const gasto = await this.gastoThread(task, th).catch(() => "");
-      notify({ title: `🏆 Thread ${th.n} conquistada`, body: `${task.titulo}: ${th.foco}${gasto ? ` · ${gasto}` : ""}${central ? " · relatório enviado à central" : ""}`, level: "success" });
+      notify({ title: `🏆 ${th.nome ?? `Thread ${th.n}`} conquistou a thread`, body: `${task.titulo}: ${th.foco}${gasto ? ` · ${gasto}` : ""}${central ? " · relatório enviado à central" : ""}`, level: "success" });
       if (central) hc(["send", central.terminal, `Relatório: a thread ${th.n} ("${th.foco}") foi concluída${gasto ? ` (${gasto})` : ""}. Leia o relatório dela no Andamento de tarefas/${task.status}/${task.file} e atualize o panorama (Andamento e Próximo passo).`]).catch(() => {});
     }
   }
@@ -666,7 +666,7 @@ export default class Salao extends View {
       const est = ESTADOS[this.threadEstado(task, th)] ?? ESTADOS.aguardando;
       const last = i === lista.length - 1;
       return node(`th-${task.file}-${th.n}`, last ? "└─" : "├─", [
-        div().flex_none().text_size(13).text_color(t.foreground).child(`Thread ${th.n}`),
+        div().flex_none().text_size(13).text_color(t.foreground).child(th.nome ?? `Thread ${th.n}`),
         div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(th.foco || "—"),
         div().flex_none().text_size(11).text_color(t.dim).child(th.agente),
         div().id(`dif-${task.file}-${th.n}`).flex_none().text_size(11).text_color(GOLD)

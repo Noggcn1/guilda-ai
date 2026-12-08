@@ -40,6 +40,10 @@ function setFront(text, changes) {
   });
 }
 
+// Nome de aventureiro de cada thread, fixo pelo número dela.
+const AVENTUREIROS = ["Aldric", "Brienne", "Corvo", "Dara", "Elric", "Freya", "Gareth", "Hilda", "Ivar", "Juna", "Kael", "Lyra", "Magnus", "Nadia", "Orin", "Petra", "Quill", "Runa", "Soren", "Tess"];
+const aventureiro = (n) => AVENTUREIROS[(n - 1) % AVENTUREIROS.length] + (n > AVENTUREIROS.length ? ` ${Math.ceil(n / AVENTUREIROS.length)}` : "");
+
 function list() {
   const out = {};
   for (const s of STATUS) {
@@ -60,7 +64,7 @@ function list() {
         const estado = ["fazendo", "aguardando", "concluida"].includes(m?.[1]) ? m[1] : "aguardando";
         const par = (m?.[3] ?? "").trim();
         const d = Number.parseInt(par.match(/★\s*(\d)/)?.[1] ?? "", 10);
-        return { n: i + 1, estado, data: m?.[2] ?? "", agente: par.replace(/[,·]?\s*★\s*\d/, "").trim(), dificuldade: d >= 1 && d <= 5 ? d : 0, foco: (m?.[4] ?? l).trim() };
+        return { n: i + 1, nome: aventureiro(i + 1), estado, data: m?.[2] ?? "", agente: par.replace(/[,·]?\s*★\s*\d/, "").trim(), dificuldade: d >= 1 && d <= 5 ? d : 0, foco: (m?.[4] ?? l).trim() };
       });
       const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);

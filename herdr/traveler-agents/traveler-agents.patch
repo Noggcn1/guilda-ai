@@ -46,7 +46,7 @@ index 31c120b..0cb7ebb 100644
    const p = pct(value);
    const at =
 diff --git a/main.js b/main.js
-index f0e9905..25414d7 100644
+index f0e9905..3c26bf3 100644
 --- a/main.js
 +++ b/main.js
 @@ -2,8 +2,8 @@
@@ -60,11 +60,27 @@ index f0e9905..25414d7 100644
  
  const HOME = appHome();
  const SESSIONS_DIR = `${HOME}/data/traveler/sessions`;
-@@ -12,7 +12,26 @@ const PIC = 72;
+@@ -12,7 +12,42 @@ const PIC = 72;
  // Full-body sprites are 36x48 pixels at 4x: 72x96 points, two pixels per point on Retina.
  const SPRITE_W = 72;
  const SPRITE_H = 96;
 -const STATUS = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
++// Aba de agente sem nome (o HERDR mostra só a posição, "1") ganha um nome de aventureiro livre.
++const AVENTUREIROS = ["Aldric", "Brienne", "Corvo", "Dara", "Elric", "Freya", "Gareth", "Hilda", "Ivar", "Juna", "Kael", "Lyra", "Magnus", "Nadia", "Orin", "Petra", "Quill", "Runa", "Soren", "Tess"];
++function nomearAbas() {
++  const usados = new Set();
++  for (const sp of spaces()) for (const tb of sp.tabs ?? []) usados.add(tb.name);
++  const feitos = new Set();
++  for (const a of agents()) {
++    if (!a.tab || feitos.has(a.tab) || !/^\d*$/.test(a.tab_name ?? "")) continue;
++    feitos.add(a.tab);
++    let nome = AVENTUREIROS.find((n) => !usados.has(n));
++    for (let k = 2; !nome; k++) nome = AVENTUREIROS.map((n) => `${n} ${k}`).find((n) => !usados.has(n));
++    usados.add(nome);
++    try { run("tab.rename", { id: a.tab, name: nome }); } catch {}
++  }
++}
++
 +const STATUS = { working: "Em missão", blocked: "Aguardando você", done: "Missão cumprida", idle: "Na Taverna" };
 +// Fonte pixelada (vem do mod nativo win98, carregada pelo HERDR).
 +const MISSIONS_FILE = `${appHome()}/data/guild-menu/missoes-abertas.json`;
@@ -88,7 +104,7 @@ index f0e9905..25414d7 100644
  
  // 肖像：有全身動圖就畫 render 算好的那一格；否則配到職業畫肖像圖；沒配到退回程式圖示（單色用 svg、圖片用 image），都沒有就留空。
  function portrait(a, assigned, sprite, t) {
-@@ -28,29 +47,27 @@ function portrait(a, assigned, sprite, t) {
+@@ -28,29 +63,27 @@ function portrait(a, assigned, sprite, t) {
  }
  
  // 一條 HP/SP 條：pct 為 null 就不填色、只顯示「—」；過舊的數字旁加「舊」並轉暗。
@@ -127,7 +143,7 @@ index f0e9905..25414d7 100644
  }
  
  // Tag row: a small framed label, then "model · effort" when known.
-@@ -59,7 +76,7 @@ function tag(label, model, t) {
+@@ -59,7 +92,7 @@ function tag(label, model, t) {
    return h_flex()
      .w_full()
      .min_w(0)
@@ -136,7 +152,7 @@ index f0e9905..25414d7 100644
      .gap(6)
      .items_center()
      .child(
-@@ -68,15 +85,43 @@ function tag(label, model, t) {
+@@ -68,15 +101,43 @@ function tag(label, model, t) {
          .px(5)
          .border(1)
          .border_color(color)
@@ -182,7 +198,7 @@ index f0e9905..25414d7 100644
  }
  
  export default class Traveler extends View {
-@@ -89,13 +134,20 @@ export default class Traveler extends View {
+@@ -89,13 +150,20 @@ export default class Traveler extends View {
      this.nextFrame = null;
      this.seen = new Set();
      this.watching = false;
@@ -203,7 +219,7 @@ index f0e9905..25414d7 100644
        this.watch(cx);
        // 遠端每 60 秒讀一次，跟 statusLine 的更新間隔一樣；遠端資料夾不能監看。
        if (++this.tick % 2 === 0) this.loadRemote(cx);
-@@ -126,9 +178,28 @@ export default class Traveler extends View {
+@@ -126,9 +194,28 @@ export default class Traveler extends View {
      });
    }
  
@@ -232,7 +248,15 @@ index f0e9905..25414d7 100644
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -157,6 +228,23 @@ export default class Traveler extends View {
+@@ -143,6 +230,7 @@ export default class Traveler extends View {
+ 
+   // 每個本機 agent 讀自己那份快取；遠端的由 loadRemote 讀。
+   load(cx) {
++    nomearAbas();
+     const wanted = [];
+     for (const a of agents()) {
+       const path = cachePath(HOME, a.address);
+@@ -157,6 +245,23 @@ export default class Traveler extends View {
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -256,7 +280,7 @@ index f0e9905..25414d7 100644
        cx.notify();
      });
    }
-@@ -211,56 +299,200 @@ export default class Traveler extends View {
+@@ -211,56 +316,200 @@ export default class Traveler extends View {
      return out;
    }
  

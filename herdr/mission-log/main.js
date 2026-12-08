@@ -5,6 +5,9 @@ import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { closeOverlay, props, readTextFile, theme } from "herdr";
 
+// Mesma lista do board.mjs: nome de aventureiro fixo pelo número da thread.
+const AVENTUREIROS = ["Aldric", "Brienne", "Corvo", "Dara", "Elric", "Freya", "Gareth", "Hilda", "Ivar", "Juna", "Kael", "Lyra", "Magnus", "Nadia", "Orin", "Petra", "Quill", "Runa", "Soren", "Tess"];
+const aventureiro = (n) => AVENTUREIROS[(n - 1) % AVENTUREIROS.length] + (n > AVENTUREIROS.length ? ` ${Math.ceil(n / AVENTUREIROS.length)}` : "");
 const FONT = "Cascadia Mono";
 const ESTADOS = {
   fazendo: { label: "⚔ Em combate", c: "#ff7a59" },
@@ -49,7 +52,7 @@ export default class MissionLog extends View {
           const m = l.match(/^-\s+(?:\[(\w+)\]\s*)?(?:\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?\s*:?\s*(.*)$/);
           const est = ESTADOS[m?.[1]] ?? ESTADOS.aguardando;
           body.push(h_flex().gap(8).items_center()
-            .child(div().flex_none().text_size(13).child(`Thread ${i + 1}`))
+            .child(div().flex_none().text_size(13).child(aventureiro(i + 1)))
             .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(`${m?.[3] ?? l}${m?.[2] ? ` · ${m[2]}` : ""}`))
             .child(div().flex_none().px(6).rounded(3).border(1).border_color(est.c).text_size(12).text_color(est.c).child(est.label)));
         });

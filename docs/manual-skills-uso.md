@@ -60,6 +60,10 @@ primeira frase da descrição do autor, e as palavras-chave são tiradas do nome
 
 Uma sugestão nunca sobrescreve uma seção que já existe.
 
+**Idioma:** o texto copiado da descrição do autor costuma vir em inglês. Por isso a sugestão grava `traduzir: sim`
+(🌐 no Grimório). Na próxima missão aberta pelo painel, a IA traduz o "quando usar" e o "quando não usar" dessas skills
+para o idioma que você usa na ferramenta e apaga a marca, sem mudar a folha. Confirmar pelo editor também tira a marca.
+
 ## 5. Como a missão escolhe as skills
 
 Ao abrir uma missão pelo **⚔ Herói**, o painel roda `board.mjs jev <arquivo>`:

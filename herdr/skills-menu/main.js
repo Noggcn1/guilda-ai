@@ -277,6 +277,7 @@ export default class Grimorio extends View {
       s.portabilidade !== "universal" ? ["⚠", "#ffb347", comp.text.replace("⚠ ", "")] : null,
       desativada ? ["⊘", t.dim, "Desativada"] : null,
       s.pendente ? ["⏳", "#d9b36a", "Pendente de aprovação"] : null,
+      s.uso?.traduzir ? ["🌐", "#5ad1d1", "Uso ainda no idioma do autor: a próxima IA que abrir uma missão traduz para o seu idioma"] : null,
     ].filter(Boolean);
     return v_flex().id(`sk-${key}`).flex_none().mx(6).mt(3).rounded(3)
       .bg(opened ? `${t.surface}ee` : "#00000000").border_l(3).border_color(ai.color)

@@ -66,7 +66,9 @@ const usoTxt = (nome, uso) => (uso?.[nome] ? `${nome}: ${uso[nome]}` : nome);
 const curto = (t, n) => ([...t].length > n ? `${[...t].slice(0, n - 1).join("")}…` : t);
 const avisarSkills = (titulo, skills, uso) => notify({ title: skills?.length ? `🧰 Skills: ${skills.join(", ")}` : "🧰 Nenhuma skill escolhida", body: skills?.length ? `${titulo}${NL}${skills.map((k) => `• ${usoTxt(k, uso)}`).join(NL)}` : `${titulo}: o Jev não viu skill que ajude nesta missão.`, level: "info" });
 // Sempre: antes de começar, a IA diz quais skills vai usar e para quê e pergunta se pode seguir assim.
-const carregar = (skills, uso) => (skills?.length
+// Tradução: skills com "traduzir: sim" em regras/skills-uso.md (texto copiado do autor) são traduzidas pela IA que abrir.
+const traduzir = (pend) => (pend?.length ? ` Primeiro, em regras/skills-uso.md, traduza para o meu idioma (o que eu uso aqui) o "quando usar" e o "quando não usar" destas skills e apague a linha "traduzir: sim" de cada uma, sem mudar o estado: ${pend.join(", ")}.` : "");
+const carregar = (skills, uso, pend) => traduzir(pend) + (skills?.length
   ? ` Carregue no início as skills: ${skills.map((k) => usoTxt(k, uso)).join("; ")} (veja regras/skills-uso.md). Antes de começar, me diga quais skills vai usar e para quê e pergunte se pode seguir assim; só comece depois do meu ok.`
   : " Antes de começar, me diga se vai usar alguma skill (veja regras/skills-uso.md) e para quê e pergunte se pode seguir assim; só comece depois do meu ok.");
 
@@ -247,7 +249,7 @@ export default class Salao extends View {
     const ag = /codex/i.test(th.agente) ? "codex" : "claude";
     const d = th.dificuldade || task.dificuldade || 0;
     const arq = `tarefas/${task.status}/${task.file}`;
-    const prompt = `Você é ${th.nome}, a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco.${carregar(th.skills, this.board?.usoSkills)} Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
+    const prompt = `Você é ${th.nome}, a thread ${th.n} da dungeon ${arq}: "${th.foco}". Leia o AGENTS.md desta pasta e o arquivo da missão e trabalhe só nesse foco.${carregar(th.skills, this.board?.usoSkills, this.board?.traduzirSkills)} Mantenha o estado da linha ${th.n} em "## Threads": [fazendo] enquanto trabalha, [aguardando] quando depender de mim, [concluida] ao terminar. Ao concluir, escreva no Andamento "- AAAA-MM-DD (${ag}): Relatório da thread ${th.n}: <o que foi entregue e onde>"; esse relatório vai para a central.`;
     const argv = heroArgv(ag, { dificuldade: d }, prompt);
     avisarSkills(`${th.nome ?? `Thread ${th.n}`} · ${task.titulo}`, th.skills, this.board?.usoSkills);
     const antes = new Set(terminals().map((x) => x.address));
@@ -371,7 +373,7 @@ export default class Salao extends View {
       const reg = (await this.lerMissoes()).m[tabName(task)];
       const ag = reg?.agente === "codex" || /codex/i.test(task.agente) ? "codex" : "claude";
       const arq = `tarefas/em-andamento/${task.file}`;
-      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.${carregar(task.skills, this.board?.usoSkills)}`;
+      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.${carregar(task.skills, this.board?.usoSkills, this.board?.traduzirSkills)}`;
       const argv = heroArgv(ag, { dificuldade: d }, ordem);
       avisarSkills(task.titulo, task.skills, this.board?.usoSkills);
       const tab = this.missionTab(task);
@@ -467,7 +469,7 @@ export default class Salao extends View {
     if (task.forma === "missao" && task.status === "pendentes") {
       cx.spawn(async () => {
         const { d, nota, skills, uso } = await this.nivelPlano(task);
-        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).${carregar(skills, uso)}`;
+        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).${carregar(skills, uso, this.board?.traduzirSkills)}`;
         // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
         await this.board_(["set", task.file, "fase", "analise"]).catch(() => {});
         this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, prompt), task.dificuldade);
@@ -475,10 +477,10 @@ export default class Salao extends View {
       return;
     }
     const prompt = `Pegue a tarefa ${arq} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
-    if (task.forma !== "dungeon") { avisarSkills(task.titulo, task.skills, this.board?.usoSkills); this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt + carregar(task.skills, this.board?.usoSkills))); return; }
+    if (task.forma !== "dungeon") { avisarSkills(task.titulo, task.skills, this.board?.usoSkills); this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt + carregar(task.skills, this.board?.usoSkills, this.board?.traduzirSkills))); return; }
     cx.spawn(async () => {
       const { d, nota, skills, uso } = await this.nivelPlano(task);
-      this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)${carregar(skills, uso)}`), task.dificuldade);
+      this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)${carregar(skills, uso, this.board?.traduzirSkills)}`), task.dificuldade);
     });
   }
 

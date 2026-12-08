@@ -37,13 +37,15 @@ Quando cada skill entra numa missão, definido pela guilda (não só pela descri
   do Jev, falta revisar; já conta nas recomendações). Skill sem seção = ⬜ folha branca (fica fora das recomendações).
 - Só a pessoa confirma (pelo Grimório ou editando aqui). IA nenhuma muda \`estado\` para confirmado.
 - \`tipos\`: ${TIPOS.join(", ")}. \`areas\`: ${AREAS.join(", ")}.
+- \`traduzir: sim\` = o texto veio da descrição do autor: a próxima IA que iniciar uma missão traduz "quando usar" e
+  "quando não usar" para o idioma da pessoa e apaga a linha (sem mudar \`estado\`).
 `;
 
 export const arquivoUso = (root = BASE) => join(root, "regras", "skills-uso.md");
 const semAcento = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const lista = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) => String(x).replace(/[\r\n]+/g, " ").trim()).filter(Boolean);
 const limpo = (v) => String(v ?? "").replace(/[\r\n]+/g, " ").trim();
-const CAMPOS = { estado: "estado", "quando usar": "quando", "quando nao usar": "naoQuando", tipos: "tipos", tipo: "tipos", areas: "areas", area: "areas", palavras: "palavras", "palavras-chave": "palavras" };
+const CAMPOS = { estado: "estado", "quando usar": "quando", "quando nao usar": "naoQuando", tipos: "tipos", tipo: "tipos", areas: "areas", area: "areas", palavras: "palavras", "palavras-chave": "palavras", traduzir: "traduzir" };
 
 // Separa o arquivo em cabeçalho + seções cruas (tolerante: campos faltando, ordem livre, acentos).
 function partes(texto) {
@@ -67,6 +69,7 @@ function analisar(bloco) {
     if (campo === "estado") out.estado = semAcento(v).startsWith("confirm") ? "confirmado" : "sugerido";
     else if (campo === "tipos" || campo === "areas") out[campo] = lista(v).map(semAcento);
     else if (campo === "palavras") out.palavras = lista(v);
+    else if (campo === "traduzir") out.traduzir = /^(sim|s|yes|true|1)$/i.test(v);
     else out[campo] = v;
   }
   return out;
@@ -84,7 +87,7 @@ const folhaDe = (u) => (!u ? "branca" : u.estado === "confirmado" ? "verde" : "a
 export { folhaDe };
 
 function formatar(nome, u) {
-  return `## ${nome}\n- estado: ${u.estado}\n- quando usar: ${limpo(u.quando)}\n- quando não usar: ${limpo(u.naoQuando)}\n- tipos: ${lista(u.tipos).join(", ")}\n- areas: ${lista(u.areas).join(", ")}\n- palavras: ${lista(u.palavras).join(", ")}\n`;
+  return `## ${nome}\n- estado: ${u.estado}\n- quando usar: ${limpo(u.quando)}\n- quando não usar: ${limpo(u.naoQuando)}\n- tipos: ${lista(u.tipos).join(", ")}\n- areas: ${lista(u.areas).join(", ")}\n- palavras: ${lista(u.palavras).join(", ")}\n${u.traduzir ? "- traduzir: sim\n" : ""}`;
 }
 
 // Relê o arquivo, aplica a mudança e grava atômico (tmp + rename), em ordem alfabética.
@@ -168,7 +171,7 @@ export function sugerir(nomes = [], root = BASE) {
     try {
       const c = classificar(s, root);
       custo += c.custo;
-      const u = { estado: "sugerido", quando: primeiraFrase(s.description), naoQuando: "", tipos: c.tipos, areas: c.areas, palavras: palavrasDe(s.name, s.description) };
+      const u = { estado: "sugerido", quando: primeiraFrase(s.description), naoQuando: "", tipos: c.tipos, areas: c.areas, palavras: palavrasDe(s.name, s.description), traduzir: true };
       // Relê antes de gravar: a pessoa pode ter confirmado a skill enquanto o Jev pensava.
       if (gravar(root, (sec) => { if (sec.has(s.name)) return false; sec.set(s.name, formatar(s.name, u)); return true; })) gravadas.push(s.name);
       else puladas.push(s.name);

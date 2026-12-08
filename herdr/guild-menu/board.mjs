@@ -84,9 +84,14 @@ function list() {
   let projetos = [];
   try { projetos = readdirSync(join(ROOT, "projetos"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch {}
   // "Quando usar" de cada skill (regras/skills-uso.md): o painel mostra junto do nome da skill.
-  let usoSkills = {};
-  try { usoSkills = Object.fromEntries(Object.entries(lerUso(ROOT)).map(([k, u]) => [k, u.quando])); } catch {}
-  return { root: ROOT, projetos, usoSkills, ...out };
+  // traduzirSkills: entradas com "traduzir: sim" (texto do autor); a próxima IA que abrir traduz para o idioma da pessoa.
+  let usoSkills = {}, traduzirSkills = [];
+  try {
+    const uso = lerUso(ROOT);
+    usoSkills = Object.fromEntries(Object.entries(uso).map(([k, u]) => [k, u.quando]));
+    traduzirSkills = Object.keys(uso).filter((k) => uso[k].traduzir);
+  } catch {}
+  return { root: ROOT, projetos, usoSkills, traduzirSkills, ...out };
 }
 
 const SKILL_OK = /^[\w.:-]+$/;

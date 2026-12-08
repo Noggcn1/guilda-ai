@@ -142,6 +142,9 @@ descrição do autor. Folha no Grimório: 🍃 verde = confirmada pela pessoa; �
 - Ao começar, **carregue no início** as skills de `skills:` (ou os `+skill` da sua thread). O painel já põe isso no prompt.
 - **Sempre pergunte antes de iniciar:** diga quais skills vai usar e para quê (o "quando usar" de cada uma) e pergunte
   se pode seguir assim; só comece depois do ok da pessoa. Sem skill escolhida, diga isso e pergunte do mesmo jeito.
+- **Sempre no idioma da pessoa:** o "quando usar" e o "quando não usar" ficam no idioma que a pessoa usa na ferramenta.
+  Sugestões novas do Jev copiam o texto do autor e ganham `traduzir: sim`; a próxima IA que iniciar uma missão traduz
+  essas entradas e apaga a linha, sem mudar `estado` (o painel já pede isso no prompt).
 - Antes de escolher outra skill por conta própria, consulte `regras/skills-uso.md`.
 - Só a pessoa confirma folhas (Grimório ou editando o arquivo): nenhuma IA muda `estado` para `confirmado`.
 - Para o Jev vão só nome, descrição e começo do `SKILL.md`; ele classifica (tipos e áreas), não escreve texto.

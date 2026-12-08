@@ -66,3 +66,4 @@ A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skil
 
 - [Conectar o Jev pelo OpenRouter](docs/manual-jev-openrouter.md)
 - [Conectar o MCP do Discord](docs/manual-mcp-discord.md)
+- [Trocar o ícone do HERDR pelo Solarius](docs/manual-icone-herdr.md) (arquivos em `herdr/icone/`)

@@ -140,6 +140,8 @@ descrição do autor. Folha no Grimório: 🍃 verde = confirmada pela pessoa; �
 - `board.mjs jev` pré-filtra até 5 skills com folha (tipo e palavras-chave) e, na mesma chamada da estrela, o Jev escolhe
   até 2 (ou nenhuma): a missão grava `skills:` na frontmatter; a thread devolve e a central põe `+skill` na linha.
 - Ao começar, **carregue no início** as skills de `skills:` (ou os `+skill` da sua thread). O painel já põe isso no prompt.
+- **Sempre pergunte antes de iniciar:** diga quais skills vai usar e para quê (o "quando usar" de cada uma) e pergunte
+  se pode seguir assim; só comece depois do ok da pessoa. Sem skill escolhida, diga isso e pergunte do mesmo jeito.
 - Antes de escolher outra skill por conta própria, consulte `regras/skills-uso.md`.
 - Só a pessoa confirma folhas (Grimório ou editando o arquivo): nenhuma IA muda `estado` para `confirmado`.
 - Para o Jev vão só nome, descrição e começo do `SKILL.md`; ele classifica (tipos e áreas), não escreve texto.

@@ -83,7 +83,10 @@ function list() {
   }
   let projetos = [];
   try { projetos = readdirSync(join(ROOT, "projetos"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch {}
-  return { root: ROOT, projetos, ...out };
+  // "Quando usar" de cada skill (regras/skills-uso.md): o painel mostra junto do nome da skill.
+  let usoSkills = {};
+  try { usoSkills = Object.fromEntries(Object.entries(lerUso(ROOT)).map(([k, u]) => [k, u.quando])); } catch {}
+  return { root: ROOT, projetos, usoSkills, ...out };
 }
 
 const SKILL_OK = /^[\w.:-]+$/;
@@ -253,7 +256,8 @@ function jev(file, foco) {
     const path = join(dir(from), file);
     writeFileSync(path, setFront(readFileSync(path, "utf8"), { skills: skills.join(", ") }));
   }
-  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+  const usoSkills = Object.fromEntries(candidatas.filter((c) => skills.includes(c.nome)).map((c) => [c.nome, c.quando]));
+  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, usoSkills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
 }
 
 

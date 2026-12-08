@@ -73,8 +73,12 @@ Ao abrir uma missão pelo **⚔ Herói**, o painel roda `board.mjs jev <arquivo>
 4. **Thread de dungeon:** a central roda `board.mjs jev <arquivo> "<foco>"` e escreve na linha as estrelas e as
    skills: `- [aguardando] AAAA-MM-DD (claude ★2 +ponytail): foco`. O prompt da thread manda carregar essas skills.
 
-Ao iniciar, o Salão mostra um aviso **🧰 Skills: …** (ou "Nenhuma skill escolhida"). As skills também aparecem
-numa etiqueta 🧰 no cartão da missão e ao lado de cada thread na árvore da dungeon.
+Ao iniciar, o Salão mostra um aviso **🧰 Skills: …** com o nome e o "quando usar" de cada skill (ou "Nenhuma skill
+escolhida"). As skills também aparecem numa etiqueta 🧰 por skill no cartão da missão (nome e para que serve) e ao lado
+de cada thread na árvore da dungeon (passe o mouse para ver para que serve).
+
+Antes de começar, a IA sempre diz quais skills vai usar e para quê e pergunta se pode seguir assim; ela só começa
+depois do seu ok.
 
 Sem a skill `jev-openrouter`, a chave ou a rede, a missão abre como antes, sem skills escolhidas.
 

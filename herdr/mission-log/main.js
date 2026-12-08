@@ -1,4 +1,4 @@
-// Diário da missão (🧭 no pergaminho do Salão da Guilda): últimas alterações do Andamento, estado das
+// Diário da missão (📖 no pergaminho do Salão da Guilda): últimas alterações do Andamento, estado das
 // threads e próximo passo, lidos do arquivo da missão. Aberto com
 // openOverlay({ mod: "mission-log", props: { path, titulo } }).
 import { View, div } from "gpui-kit";
@@ -69,7 +69,7 @@ export default class MissionLog extends View {
     }
     return v_flex().size_full().gap(4).p(16).font_family(FONT).text_color(t.foreground)
       .child(h_flex().w_full().items_center().gap(8).pb(4).border_b(1).border_color(t.border)
-        .child(div().flex_1().min_w(0).truncate().text_size(16).font_semibold().child(`🧭 Diário · ${p.titulo ?? "missão"}`))
+        .child(div().flex_1().min_w(0).truncate().text_size(16).font_semibold().child(`📖 Diário · ${p.titulo ?? "missão"}`))
         .child(div().id("fechar").flex_none().px(8).py(2).cursor_pointer().text_size(14).text_color(t.dim)
           .hover((s) => s.text_color(t.foreground)).tooltip("Fechar (Esc)").on_click(fechar).child("✕")))
       .child(v_flex().id("diario").flex_1().min_h(0).gap(4).overflow_y_scrollbar().children(body));

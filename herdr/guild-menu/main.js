@@ -678,10 +678,17 @@ export default class Salao extends View {
       this.delegating = d && d.file === task.file && d.mode === "campanha" ? null : { file: task.file, mode: "campanha" };
       cx.notify();
     });
-    const threads = lista.map((th, i) => {
+    this.threadsFechadas ??= new Set();
+    const fechada = this.threadsFechadas.has(task.file);
+    const alternar = div().id(`tgl-${task.file}`).flex_none().pl(18).py(2).cursor_pointer().text_size(12).text_color(t.dim)
+      .hover((el) => el.text_color(t.foreground)).tooltip(fechada ? "Mostrar as threads" : "Esconder as threads")
+      .on_click((_e, cx) => { cx.stop_propagation(); fechada ? this.threadsFechadas.delete(task.file) : this.threadsFechadas.add(task.file); cx.notify(); })
+      .child(`${fechada ? "▸" : "▾"} Threads (${lista.length})`);
+    const threads = fechada ? [] : lista.map((th, i) => {
       const est = ESTADOS[this.threadEstado(task, th)] ?? ESTADOS.aguardando;
       const last = i === lista.length - 1;
-      // Duas linhas: nome, IA, estrelas e estado em cima; a tarefa da thread embaixo, como subtítulo.
+      // Duas linhas: nome, IA, estrelas e estado em cima; o resumo curto da thread embaixo (texto antes de " — " no foco).
+      const resumo = (th.foco || "—").split(" — ")[0];
       return v_flex().id(`th-${task.file}-${th.n}`).flex_none().py(3).pl(4).pr(8).gap(1).rounded(3)
         .cursor_pointer().hover((el) => el.bg("#000000cc")).tooltip(th.foco || "—")
         .on_click((_e, cx) => { cx.stop_propagation(); this.openThread(task, th, cx); })
@@ -699,12 +706,13 @@ export default class Salao extends View {
           ]))
         .child(h_flex().w_full().gap(6)
           .child(div().flex_none().w(22).text_size(13).text_color(t.dim).child(last ? "" : "│"))
-          .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child(th.foco || "—")));
+          .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(resumo)));
 
     });
     return v_flex().id(`tree-${task.file}`).flex_none().mx(10).mb(6).ml(22).px(6).py(4).border_l(2).border_color(`${FORM.dungeon.bright}88`)
       .bg(`${t.background}dd`)
       .child(central)
+      .when(lista.length > 0, (el) => el.child(alternar))
       .child(v_flex().pl(14).children(threads))
       .when(!lista.length, (el) => el.child(div().pl(18).py(2).text_size(12).text_color(t.dim).child("Peça threads à central: ela define a IA e o nível de cada uma.")));
   }
@@ -743,7 +751,7 @@ export default class Salao extends View {
 
     const projeto = (task.projeto ?? "").split(/[\\/]/).filter(Boolean).pop();
     const form = FORM[task.forma] ?? FORM.missao;
-    const detail = dungeon ? `${task.threads} thread${task.threads === 1 ? "" : "s"}`
+    const detail = dungeon ? ""
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio")
       : task.fase === "analise" ? "🔍 análise" : task.fase ? "⚔ execução" : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
@@ -752,7 +760,7 @@ export default class Salao extends View {
       .child(div().id(`log-${task.file}`).flex_none().px(6).py(1).rounded(3).border(1).border_color(EDGE).bg(`${EDGE}1f`).text_size(13).text_color(INK)
         .cursor_pointer().hover((el) => el.bg(`${EDGE}55`)).tooltip("Diário da missão: últimas alterações, threads e próximo passo")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mission-log", kind: "dialog", width: 560, height: 560, props: { path: task.path, titulo: task.titulo } }); })
-        .child("🧭 Diário"))
+        .child("📖 Diário"))
       .children((task.skills ?? []).map((k) => div().id(`skl-${task.file}-${k}`).flex_none().max_w(320).truncate().px(6).py(1).rounded(3).border(1).border_color(EDGE).text_size(12).text_color(INK)
         .tooltip(`Skill que a missão carrega no início (escolhida pelo Jev):${NL}${usoTxt(k, this.board?.usoSkills)}`).child(`🧰 ${curto(usoTxt(k, this.board?.usoSkills), 60)}`)))
       .when(Boolean(projeto), (el) => el.child(div().flex_none().text_size(13).text_color(INK_DIM).child(projeto)))

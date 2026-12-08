@@ -46,7 +46,7 @@ index 31c120b..0cb7ebb 100644
    const p = pct(value);
    const at =
 diff --git a/main.js b/main.js
-index f0e9905..3c26bf3 100644
+index f0e9905..73074ad 100644
 --- a/main.js
 +++ b/main.js
 @@ -2,8 +2,8 @@
@@ -55,12 +55,12 @@ index f0e9905..3c26bf3 100644
  import { h_flex, v_flex } from "gpui-base";
 -import { agents, appHome, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window } from "herdr";
 -import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames } from "./lib.js";
-+import { agents, appHome, exec, hc, notify, openOverlay, panes, readTextFile, run, setAgentOrder, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
++import { agents, appHome, exec, hc, notify, openOverlay, panes, readTextFile, run, setAgentOrder, setShared, spaces, theme, watchFolder, window, writeTextFile } from "herdr";
 +import { appLabel, assignJobs, cachePath, frameAt, gauge, jobIn, modelText, parseCache, portraitPath, remoteCachePath, spriteFrames, tabNames, untilText } from "./lib.js";
  
  const HOME = appHome();
  const SESSIONS_DIR = `${HOME}/data/traveler/sessions`;
-@@ -12,7 +12,42 @@ const PIC = 72;
+@@ -12,7 +12,48 @@ const PIC = 72;
  // Full-body sprites are 36x48 pixels at 4x: 72x96 points, two pixels per point on Retina.
  const SPRITE_W = 72;
  const SPRITE_H = 96;
@@ -79,6 +79,12 @@ index f0e9905..3c26bf3 100644
 +    usados.add(nome);
 +    try { run("tab.rename", { id: a.tab, name: nome }); } catch {}
 +  }
++}
++
++// Título da missão: o gravado pelo Salão ou, nos registros antigos, o nome do arquivo sem data.
++function missionTitle(m) {
++  const base = m?.titulo || String(m?.file ?? "").replace(/\.md$/, "").replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ");
++  return m?.thread ? `${m.nome ?? `Thread ${m.thread}`} · ${base}` : base;
 +}
 +
 +const STATUS = { working: "Em missão", blocked: "Aguardando você", done: "Missão cumprida", idle: "Na Taverna" };
@@ -104,7 +110,7 @@ index f0e9905..3c26bf3 100644
  
  // 肖像：有全身動圖就畫 render 算好的那一格；否則配到職業畫肖像圖；沒配到退回程式圖示（單色用 svg、圖片用 image），都沒有就留空。
  function portrait(a, assigned, sprite, t) {
-@@ -28,29 +63,27 @@ function portrait(a, assigned, sprite, t) {
+@@ -28,29 +69,27 @@ function portrait(a, assigned, sprite, t) {
  }
  
  // 一條 HP/SP 條：pct 為 null 就不填色、只顯示「—」；過舊的數字旁加「舊」並轉暗。
@@ -143,7 +149,7 @@ index f0e9905..3c26bf3 100644
  }
  
  // Tag row: a small framed label, then "model · effort" when known.
-@@ -59,7 +92,7 @@ function tag(label, model, t) {
+@@ -59,7 +98,7 @@ function tag(label, model, t) {
    return h_flex()
      .w_full()
      .min_w(0)
@@ -152,7 +158,7 @@ index f0e9905..3c26bf3 100644
      .gap(6)
      .items_center()
      .child(
-@@ -68,15 +101,43 @@ function tag(label, model, t) {
+@@ -68,15 +107,43 @@ function tag(label, model, t) {
          .px(5)
          .border(1)
          .border_color(color)
@@ -198,7 +204,7 @@ index f0e9905..3c26bf3 100644
  }
  
  export default class Traveler extends View {
-@@ -89,13 +150,20 @@ export default class Traveler extends View {
+@@ -89,13 +156,20 @@ export default class Traveler extends View {
      this.nextFrame = null;
      this.seen = new Set();
      this.watching = false;
@@ -219,7 +225,7 @@ index f0e9905..3c26bf3 100644
        this.watch(cx);
        // 遠端每 60 秒讀一次，跟 statusLine 的更新間隔一樣；遠端資料夾不能監看。
        if (++this.tick % 2 === 0) this.loadRemote(cx);
-@@ -126,9 +194,28 @@ export default class Traveler extends View {
+@@ -126,9 +200,28 @@ export default class Traveler extends View {
      });
    }
  
@@ -248,7 +254,7 @@ index f0e9905..3c26bf3 100644
        let jobs = {};
        try {
          const parsed = JSON.parse(text);
-@@ -143,6 +230,7 @@ export default class Traveler extends View {
+@@ -143,6 +236,7 @@ export default class Traveler extends View {
  
    // 每個本機 agent 讀自己那份快取；遠端的由 loadRemote 讀。
    load(cx) {
@@ -256,7 +262,7 @@ index f0e9905..3c26bf3 100644
      const wanted = [];
      for (const a of agents()) {
        const path = cachePath(HOME, a.address);
-@@ -157,6 +245,23 @@ export default class Traveler extends View {
+@@ -157,6 +251,23 @@ export default class Traveler extends View {
          next[w.address] = parseCache(text);
        }
        this.cache = next;
@@ -280,7 +286,7 @@ index f0e9905..3c26bf3 100644
        cx.notify();
      });
    }
-@@ -211,56 +316,200 @@ export default class Traveler extends View {
+@@ -211,56 +322,207 @@ export default class Traveler extends View {
      return out;
    }
  
@@ -433,8 +439,13 @@ index f0e9905..3c26bf3 100644
 +      .border_color(state.color)
        .cursor_pointer()
        .hover((s) => s.bg(t.hover))
-       .on_click(() => run("agent.focus", { terminal: a.address }))
+-      .on_click(() => run("agent.focus", { terminal: a.address }))
 -      .child(portrait(a, this.assigned, sprite, t))
++      // Thread guardada (sem painel): o Salão a abre na aba da missão dela; as outras, foco normal.
++      .on_click(() => {
++        if (mission?.thread && !panes().some((p) => p.terminal === a.address)) setShared("guilda.abrirThread", { terminal: a.address, t: Date.now() });
++        else run("agent.focus", { terminal: a.address });
++      })
 +      .child(
 +        div().relative().flex_none()
 +          .child(portrait(a, this.assigned, sprite, t))
@@ -495,7 +506,10 @@ index f0e9905..3c26bf3 100644
 +          .when((isClaude(a) || a.app === "codex") && !mission && this.picking === a.address, (el) => el.child(this.chooser(a, cache, t)))
 +          .when(Boolean(label?.builder) && a.app !== "codex" && model !== null, (el) => el.child(h_flex().w_full().min_w(0).child(modelLine(model, t))))
 +          // OpenCode não tem fonte de HP/SP (sem barras vazias); o Codex tem, via codex-limits.mjs.
-+          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip))),
++          .when(!label?.builder || a.app === "codex",(el) => el.child(bar(`hp-${a.address}`, "HP", hp, t.accent, t, hpTip)).child(bar(`sp-${a.address}`, "SP", sp, t.solid, t, spTip)))
++          // Missão que o agente está fazendo, para achar rápido quem faz o quê.
++          .when(Boolean(mission), (el) => el.child(div().id(`mis-${a.address}`).w_full().min_w(0).truncate().text_size(11).text_color(t.dim)
++            .tooltip(missionTitle(mission)).child(`${mission?.thread ? "🧵" : "📜"} ${missionTitle(mission)}`))),
        );
    }
  

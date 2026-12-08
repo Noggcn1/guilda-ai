@@ -4,7 +4,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { salao } from "./salao.js";
-import { agents, appHome, exec, hc, openOverlay, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile } from "herdr";
+import { agents, appHome, exec, hc, openOverlay, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile, shared, setShared } from "herdr";
 
 // Estado das threads de uma dungeon, em linguagem de jogo (fundo escuro).
 const ESTADOS = {
@@ -230,19 +230,25 @@ export default class Salao extends View {
     return true;
   }
 
-  // Abre (ou mostra) a thread. Com a central aberta: no terminal de baixo dela (só uma thread à vista;
-  // as outras saem do painel e continuam rodando). Sem central: numa aba própria.
+  // Com a central aberta, até 2 threads ficam à vista embaixo dela, lado a lado; abrir uma terceira tira a
+  // mais antiga do painel (continua rodando e aparece na lateral). Devolve onde pôr a próxima: "down" ou "right".
+  vagaThread(task, tab, alvo) {
+    const ids = this.threadIds(task);
+    const vis = panes().filter((p) => p.tab === tab && p.terminal && ids.has(p.terminal) && p.terminal !== alvo);
+    while (vis.length >= 2) run("terminal.park", { terminal: vis.shift().terminal });
+    if (vis.length) { run("tab.select", { id: tab }); run("pane.focus", { pane: vis[0].pane }); return "right"; }
+    this.focusCentral(task);
+    return "down";
+  }
+
+  // Abre (ou mostra) a thread. Com a central aberta: embaixo dela (até 2 à vista). Sem central: numa aba própria.
   openThread(task, th, cx) {
     const tab = this.missionTab(task);
     const alvo = this.threadTerm(task, th.n);
-    if (tab) {
-      const ids = this.threadIds(task);
-      for (const p of panes()) if (p.tab === tab && p.terminal && ids.has(p.terminal) && p.terminal !== alvo) run("terminal.park", { terminal: p.terminal });
-    }
     if (alvo) {
       const p = panes().find((x) => x.terminal === alvo);
       if (p) { run("tab.select", { id: p.tab }); run("pane.focus", { pane: p.pane }); return; }
-      if (tab) { this.focusCentral(task); run("terminal.keep", { terminal: alvo, place: "down" }); }
+      if (tab) run("terminal.keep", { terminal: alvo, place: this.vagaThread(task, tab, alvo) });
       else run("terminal.keep", { terminal: alvo, place: "tab" });
       return;
     }
@@ -254,8 +260,7 @@ export default class Salao extends View {
     avisarSkills(`${th.nome ?? `Thread ${th.n}`} · ${task.titulo}`, th.skills, this.board?.usoSkills);
     const antes = new Set(terminals().map((x) => x.address));
     if (tab) {
-      this.focusCentral(task);
-      run("terminal.open", { argv, folder: GUILDA, place: "down", name: th.nome ?? `Thread ${th.n}` });
+      run("terminal.open", { argv, folder: GUILDA, place: this.vagaThread(task, tab, null), name: th.nome ?? `Thread ${th.n}` });
     } else {
       run("tab.new", { folder: GUILDA, argv, name: [...`🧵${th.nome ?? th.n} ${task.titulo}`].slice(0, 24).join("") });
     }
@@ -265,7 +270,7 @@ export default class Salao extends View {
       const novo = terminals().find((x) => !antes.has(x.address));
       if (novo) {
         cx.spawn(async (cx) => {
-          await this.gravarMissoes((m) => { m[key] = { file: task.file, thread: th.n, terminal: novo.address, agente: ag, dificuldade: d, aberta: Date.now() }; }).catch(() => {});
+          await this.gravarMissoes((m) => { m[key] = { file: task.file, titulo: task.titulo, nome: th.nome, thread: th.n, terminal: novo.address, agente: ag, dificuldade: d, aberta: Date.now() }; }).catch(() => {});
           this.reg = (await this.lerMissoes()).m;
           cx.notify();
         });
@@ -333,7 +338,7 @@ export default class Salao extends View {
   // (o subirNivel compara com ela, para o nível do Jev não ser confundido com a missão ter subido).
   abrirMissao(task, agent, nome, argv, base = task.dificuldade) {
     run("tab.new", { folder: GUILDA, argv, name: nome });
-    this.gravarMissoes((m) => { m[nome] = { file: task.file, agente: agent, dificuldade: task.dificuldade || 0, base: base || 0, aberta: Date.now() }; }).catch(() => {});
+    this.gravarMissoes((m) => { m[nome] = { file: task.file, titulo: task.titulo, agente: agent, dificuldade: task.dificuldade || 0, base: base || 0, aberta: Date.now() }; }).catch(() => {});
   }
 
   // Nível da fase de plano: as estrelas que o Jev dá para planejar; se ele não responder, o nível da missão.
@@ -790,6 +795,15 @@ export default class Salao extends View {
   }
 
   render(cx) {
+    // Pedido do cartão de agente (lateral): abrir uma thread guardada na aba da missão dela.
+    const pedido = shared("guilda.abrirThread");
+    if (pedido?.terminal && pedido.t !== this.pedidoVisto && this.board) {
+      this.pedidoVisto = pedido.t;
+      const r = Object.values(this.reg ?? {}).find((x) => x?.thread && x.terminal === pedido.terminal);
+      const task = r && ["pendentes", "em-andamento", "concluidas"].flatMap((k) => this.board[k] ?? []).find((x) => x.file === r.file);
+      const th = task?.lista?.find((x) => x.n === r.thread);
+      if (th) this.openThread(task, th, cx);
+    }
     const t = theme();
     const body = this.view === "docs" ? this.docsRows(t) : this.loading ? [div().px(12).py(6).text_size(14).text_color(t.dim).child("Abrindo o salão…")] : this.boardRows(t);
     return v_flex().size_full().min_h(0).relative().font_family(FONT).text_size(13).text_color(t.foreground).bg(t.chrome)

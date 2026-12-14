@@ -6,7 +6,7 @@
 //   node board.mjs docs                 -> JSON com os documentos de documentos/<missão>/, agrupados por missão
 //   node board.mjs jev <arquivo> [foco] -> estrelas (1 a 5) que o Jev dá para PLANEJAR a missão (skill jev-openrouter);
 //                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads).
-//                                          Na mesma chamada escolhe até 2 skills (regras/skills-uso.md): missão grava
+//                                          Na mesma chamada escolhe até 6 skills (regras/skills-uso.md): missão grava
 //                                          "skills:" na frontmatter; thread só devolve (a central põe "+skill" na linha)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -61,7 +61,7 @@ function list() {
       const end = tail.findIndex((l) => /^## /.test(l));
       // Linha: "- [estado] AAAA-MM-DD (agente ★N +skill): foco" (estado = fazendo | aguardando | concluida; sem estado =
       // aguardando). ★N é a dificuldade da própria thread (define modelo e nível); sem ela, vale a da missão.
-      // +skill (opcional, até 2): skills que a thread carrega no início (escolhidas pelo Jev).
+      // +skill (opcional, até 6): skills que a thread carrega no início (escolhidas pelo Jev).
       const lista = (end >= 0 ? tail.slice(0, end) : tail).filter((l) => /^\s*-\s+\S/.test(l)).map((l, i) => {
         const m = l.match(/^\s*-\s+(?:\[(\w+)\]\s*)?(\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?\s*:?\s*(.*)$/);
         const estado = ["fazendo", "aguardando", "concluida"].includes(m?.[1]) ? m[1] : "aguardando";
@@ -95,7 +95,7 @@ function list() {
 }
 
 const SKILL_OK = /^[\w.:-]+$/;
-const listaSkills = (v) => String(v ?? "").split(",").map((x) => x.trim()).filter((x) => SKILL_OK.test(x)).slice(0, 2);
+const listaSkills = (v) => String(v ?? "").split(",").map((x) => x.trim()).filter((x) => SKILL_OK.test(x)).slice(0, 6);
 
 function slug(t) {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -204,7 +204,7 @@ function docs() {
 // O painel abre a fase de plano no modelo dessas estrelas (tabela "Dificuldade → modelo" do AGENTS.md), em vez de
 // sempre no mais caro. Sem a skill, a chave ou a rede, dá erro e o painel usa o nível da missão.
 // Pré-filtro local das skills para o Jev: só as instaladas com folha (verde ou amarela) em regras/skills-uso.md.
-// +3 se o tipo da missão está em "tipos"; +1 por palavra-chave ou área encontrada no texto. As 5 maiores (> 0).
+// +3 se o tipo da missão está em "tipos"; +1 por palavra-chave ou área encontrada no texto. As 8 maiores (> 0).
 function candidatasSkills(fm, texto) {
   const norm = (x) => String(x).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   let uso, nomes;
@@ -214,7 +214,7 @@ function candidatasSkills(fm, texto) {
     let pts = u.tipos.includes(tipo) ? 3 : 0;
     for (const w of [...u.palavras, ...u.areas]) if (w && t.includes(norm(w))) pts++;
     return { nome, pts, quando: u.quando, naoQuando: u.naoQuando, descricao: String(nomes.get(nome) ?? "").slice(0, 300) };
-  }).filter((c) => c.pts > 0).sort((a, b) => b.pts - a.pts || a.nome.localeCompare(b.nome)).slice(0, 5);
+  }).filter((c) => c.pts > 0).sort((a, b) => b.pts - a.pts || a.nome.localeCompare(b.nome)).slice(0, 8);
 }
 
 function jev(file, foco) {
@@ -245,7 +245,7 @@ function jev(file, foco) {
       },
     },
   };
-  // Skills candidatas (até 5, pré-filtro local): o Jev diz, na mesma chamada, se cada uma ajuda (noul).
+  // Skills candidatas (até 8, pré-filtro local): o Jev diz, na mesma chamada, se cada uma ajuda (noul).
   const candidatas = candidatasSkills(fm, [fm.titulo, secao("Objetivo"), secao("Contexto"), foco].join(" "));
   // Os dados das skills vão no state (o Jev discrimina bem assim); cada pergunta só aponta para uma delas.
   if (candidatas.length) pedido.state.skills_candidatas = Object.fromEntries(candidatas.map((c, i) => [`skill_${i + 1}`, { name: c.nome, description: c.descricao, quando_usar: c.quando, quando_nao_usar: c.naoQuando }]));
@@ -256,7 +256,7 @@ function jev(file, foco) {
   const nota = out.answers?.estrelas?.score;
   if (typeof nota !== "number") throw new Error("Jev sem nota");
   const skills = candidatas.map((c, i) => ({ nome: c.nome, p: probNoul(out.answers?.[`skill_${i + 1}`]) ?? 0 }))
-    .filter((c) => c.p >= 0.6).sort((a, b) => b.p - a.p).slice(0, 2).map((c) => c.nome);
+    .filter((c) => c.p >= 0.6).sort((a, b) => b.p - a.p).slice(0, 6).map((c) => c.nome);
   if (!foco) {
     const path = join(dir(from), file);
     writeFileSync(path, setFront(readFileSync(path, "utf8"), { skills: skills.join(", ") }));

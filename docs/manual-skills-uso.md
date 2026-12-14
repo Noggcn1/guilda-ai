@@ -71,7 +71,7 @@ Ao abrir uma missão pelo **⚔ Herói**, o painel roda `board.mjs jev <arquivo>
 1. **Pré-filtro local (sem custo):** entre as skills instaladas com folha verde ou amarela, soma +3 se o tipo da missão
    está em `tipos` e +1 para cada palavra-chave ou área encontrada no título, no objetivo e no contexto. Ficam as 5
    maiores.
-2. **Mesma chamada da estrela:** o Jev recebe essas candidatas e devolve no máximo 2 (ou nenhuma).
+2. **Mesma chamada da estrela:** o Jev recebe essas candidatas e devolve no máximo 6 (ou nenhuma).
 3. **Missão:** grava `skills: a, b` na frontmatter, e os prompts da Fase 1, da Fase 2 e da central dizem
    "Carregue no início as skills: …".
 4. **Thread de dungeon:** a central roda `board.mjs jev <arquivo> "<foco>"` e escreve na linha as estrelas e as

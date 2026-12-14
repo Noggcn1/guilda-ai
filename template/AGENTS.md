@@ -37,7 +37,7 @@ tipo: task | estudo | analise | correcao | melhoria
 dificuldade: 1 a 5 (estrelas)
 forma: (vazio ou solo = missão) | dungeon (várias threads) | suporte (apoio a outra pessoa)
 para: (só em suporte) nome da pessoa apoiada
-skills: (opcional, até 2) skills que a missão carrega no início; o Jev escolhe (ver "Skills da missão")
+skills: (opcional, até 6) skills que a missão carrega no início; o Jev escolhe (ver "Skills da missão")
 criada: 2026-12-03
 atualizada: 2026-12-03
 ---
@@ -64,7 +64,7 @@ Preenchido ao concluir: o que foi entregue, onde, e como verificar.
 ## Threads
 (só em dungeon) uma linha por thread: "- [estado] AAAA-MM-DD (agente ★N +skill): foco da thread",
 estado = fazendo | aguardando | concluida; ★N = dificuldade da própria thread (define modelo e nível dela);
-+skill (opcional, até 2) = skills que a thread carrega no início.
++skill (opcional, até 6) = skills que a thread carrega no início.
 foco = "<resumo curto, até ~60 caracteres> — <detalhe>": o resumo aparece no Salão; o detalhe, na dica e no prompt.
 ```
 
@@ -139,8 +139,8 @@ O "quando usar" de cada skill é definido pela guilda em `regras/skills-uso.md` 
 descrição do autor. Folha no Grimório: 🍃 verde = confirmada pela pessoa; 🍂 amarela = sugerida pelo Jev, falta revisar
 (já conta nas recomendações); ⬜ branca = sem seção (fica fora das recomendações).
 
-- `board.mjs jev` pré-filtra até 5 skills com folha (tipo e palavras-chave) e, na mesma chamada da estrela, o Jev escolhe
-  até 2 (ou nenhuma): a missão grava `skills:` na frontmatter; a thread devolve e a central põe `+skill` na linha.
+- `board.mjs jev` pré-filtra até 8 skills com folha (tipo e palavras-chave) e, na mesma chamada da estrela, o Jev escolhe
+  até 6 (ou nenhuma): a missão grava `skills:` na frontmatter; a thread devolve e a central põe `+skill` na linha.
 - Ao começar, **carregue no início** as skills de `skills:` (ou os `+skill` da sua thread). O painel já põe isso no prompt.
 - **Sempre pergunte antes de iniciar:** diga quais skills vai usar e para quê (o "quando usar" de cada uma) e pergunte
   se pode seguir assim; só comece depois do ok da pessoa. Sem skill escolhida, diga isso e pergunte do mesmo jeito.

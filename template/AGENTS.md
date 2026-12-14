@@ -161,7 +161,7 @@ nível certo pela dificuldade; quem abrir a IA à mão segue a mesma tabela.
 | 1 (trivial) | Haiku · esforço baixo | esforço baixo | Leve: sem auditoria prévia, sem revisão separada, sem diagrama |
 | 2 (simples) | Sonnet · esforço baixo | esforço baixo | Leve; testes/validação se houver código |
 | 3 (média) | Sonnet · esforço médio | esforço médio | Completo; diagrama só se a pessoa pedir |
-| 4–5 (difícil, arriscada) | Opus · esforço médio (nunca high) | esforço alto | Completo, com auditoria aprofundada |
+| 4–5 (difícil, arriscada) | Opus · esforço médio (nunca high) | esforço médio | Completo, com auditoria aprofundada |
 
 - Tarefa sem `dificuldade`: estime antes de começar (quantos arquivos; envolve autenticação,
   segurança, pagamento ou contrato de API?) e preencha o campo.

@@ -9,7 +9,7 @@ const CLAUDE = [
   ["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "Haiku · low"],
   ["#7bc67b", "★★", "Simples: poucos arquivos", "Sonnet · low"],
   ["#f2c14e", "★★★", "Média: feature comum", "Sonnet · medium"],
-  ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "Opus · high"],
+  ["#e57373", "★★★★+", "Difícil: segurança, pagamento, arquitetura", "Opus · medium"],
 ];
 const CODEX = [
   ["#7bc67b", "★", "Trivial: texto, ajuste pequeno", "low"],

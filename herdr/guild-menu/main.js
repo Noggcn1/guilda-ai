@@ -54,7 +54,7 @@ const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
 // Abre a IA no nível certo pela dificuldade da missão (tabela "Dificuldade → modelo e fluxo" do AGENTS.md):
 // tarefa simples usa modelo leve e menos esforço, gastando menos tokens. Sem dificuldade, usa o padrão da IA.
 function nivel(d) {
-  return { model: d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", effort: d <= 2 ? "low" : d === 3 ? "medium" : "high" };
+  return { model: d === 1 ? "haiku" : d <= 3 ? "sonnet" : "opus", effort: d <= 2 ? "low" : "medium" };
 }
 // Análise, plano e coordenação: no nível que o Jev der ao plano (board.mjs jev); sem Jev, no nível da missão.
 // Execução segue o plano pronto: não precisa de modelo pesado (★4/★5 executam como ★3).

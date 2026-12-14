@@ -95,7 +95,7 @@ modelo do cartão fica travado; para escolher modelo e nível à vontade, use um
 **Duas fases (Solo):** ao iniciar pelo ⚔ Herói, a missão nasce em duas fases. 1) **Análise e plano**
 no nível que o **Jev** der ao plano: o painel roda `board.mjs jev <arquivo>` (skill `jev-openrouter`), o Jev avalia
 de ★1 a ★5 a complexidade de planejar a missão, e a aba abre no modelo dessas estrelas pela tabela "Dificuldade →
-modelo e fluxo" (nada de Opus/high fixo). Sem a skill, a chave `OPENROUTER_API_KEY` ou a rede, abre no nível da missão
+modelo e fluxo" (nada de Opus/high: o teto é Opus · médio). Sem a skill, a chave `OPENROUTER_API_KEY` ou a rede, abre no nível da missão
 e avisa. A IA lê o código e o contexto, decide as melhorias e como fazer, escreve
 `## Plano` (passos, arquivos, riscos, como testar) **sem implementar** e, ao terminar, roda
 `board.mjs set <arquivo> fase execucao`. 2) **Execução** numa thread nova e leve: conversa limpa (só o Plano do arquivo, sem o contexto
@@ -161,7 +161,7 @@ nível certo pela dificuldade; quem abrir a IA à mão segue a mesma tabela.
 | 1 (trivial) | Haiku · esforço baixo | esforço baixo | Leve: sem auditoria prévia, sem revisão separada, sem diagrama |
 | 2 (simples) | Sonnet · esforço baixo | esforço baixo | Leve; testes/validação se houver código |
 | 3 (média) | Sonnet · esforço médio | esforço médio | Completo; diagrama só se a pessoa pedir |
-| 4–5 (difícil, arriscada) | Opus · esforço alto | esforço alto | Completo, com auditoria aprofundada |
+| 4–5 (difícil, arriscada) | Opus · esforço médio (nunca high) | esforço alto | Completo, com auditoria aprofundada |
 
 - Tarefa sem `dificuldade`: estime antes de começar (quantos arquivos; envolve autenticação,
   segurança, pagamento ou contrato de API?) e preencha o campo.

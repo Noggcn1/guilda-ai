@@ -60,3 +60,11 @@ A resposta traz `estrelas` (1 a 5), a nota bruta, a confiança e o custo.
 | `skill jev-openrouter não instalada` | pasta da skill fora dos caminhos acima ou sem `scripts/jev_decide.py` |
 | `Python 3 não encontrado` | instale o Python 3 e deixe `python`/`py` no PATH |
 | erro 402/401 | sem créditos ou chave revogada no OpenRouter |
+
+## Consentimento e dados enviados
+
+O Jev começa desligado. Após ler esta seção, use `node herdr/guild-menu/board.mjs consentimento sim` para autorizar neste perfil ou `consentimento nao` para revogar. A preferência fica em ~/.config/guilda-ai/jev.txt e vale também para o Grimório. Na instalação use --jev sim ou --jev nao. Na missão, `jev: nao` impede a chamada inclusive em threads e comparações.
+
+O OpenRouter recebe título (ou nome do arquivo), tipo, dificuldade, forma na análise, Objetivo e Contexto, além de Critérios de pronto na análise ou Próximo passo na thread (até 1.500 caracteres por seção). A thread inclui o foco (até 600 caracteres). Também recebe instruções de classificação e até oito candidatas com nome, descrição e critérios de uso. O Grimório envia nome, descrição e início do SKILL.md para classificação. Evite conteúdo confidencial.
+
+Use `board.mjs candidatas arquivo.md [foco]` sem rede. Com `board.mjs jev arquivo.md --comparar`, veja estrelas, nível e skills sem gravar. A coluna local distingue as skills já salvas das candidatas que a IA ainda precisa avaliar. Jev nulo indica indisponibilidade ou recusa.

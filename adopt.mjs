@@ -27,7 +27,46 @@ let remoto = "(sem remoto)";
 try { remoto = execFileSync("git", ["-C", pasta, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || remoto; } catch {}
 
 const dest = join(base, "projetos", nome);
+const registro = join(dest, "documentacao.txt");
+const perfil = flag("--docs") || (existsSync(registro) ? readFileSync(registro, "utf8").trim() : "guia");
+const modelos = {
+  guia: { guia: "Finalidade|Tecnologias|Dependências|Integrações|Pontos de entrada|Como rodar|Testes|Ambientes|Hospedagem|Implantação|Agendamento" },
+  completo: {
+    mvp: "Problema|Público|Escopo|Critérios de sucesso",
+    "visao-viabilidade": "Visão|Custos|Riscos|Viabilidade",
+    processo: "Atores|Entradas|Fluxo de negócio|Exceções",
+    requisitos: "Regras de negócio|Requisitos|Critérios de aceite",
+    especificacao: "Arquitetura|Dados|Interfaces|Testes",
+    entrega: "Implantação|Reversão|Transição|Responsáveis",
+    decisoes: "Data e motivo|Alternativas|Pendências",
+    cards: "Histórias do MVP|Prioridades|Aceite",
+    "mapa-mental": "Tema central|Ramos|Relações"
+  }
+};
+if (!Object.hasOwn(modelos, perfil)) throw Error("Use --docs guia ou completo");
+const verificar = args.includes("--verificar");
+if (verificar || flag("--docs")) {
+  const docs = join(pasta, "docs");
+  if (!verificar) mkdirSync(docs, { recursive: true });
+  for (const [id, secoes] of Object.entries(modelos[perfil])) {
+    const arquivo = join(docs, id + ".md");
+    const modelo = "# " + nome + " — " + id.replaceAll("-", " ") + "\n\n" +
+      secoes.split("|").map(t => "## " + t + "\n\nA confirmar.\n").join("\n");
+    if (!verificar) {
+      if (!existsSync(arquivo)) writeFileSync(arquivo, modelo, { flag: "wx" });
+    } else {
+      const texto = existsSync(arquivo) ? readFileSync(arquivo, "utf8").replaceAll("\r\n", "\n").trim() : "";
+      if (!texto || texto === modelo.trim()) {
+        console.log(texto ? "Modelo intacto" : "Ausente ou vazio", arquivo);
+        process.exitCode = 1;
+      }
+    }
+  }
+  if (verificar) process.exit(process.exitCode || 0);
+}
 mkdirSync(dest, { recursive: true });
+if (flag("--docs")) writeFileSync(registro, perfil);
+console.log("Se Graphify estiver disponível, ofereça o mapa. Registre na ficha a data e o commit ou a recusa.");
 const grava = (f, t) => { if (existsSync(f)) { console.log(`já existe, mantido: ${f}`); return; } writeFileSync(f, t); console.log(`criado: ${f}`); };
 grava(join(dest, "projeto.md"), `---\nnome: ${nome}\npasta: ${pasta}\nremoto: ${remoto}\n---\n\n# ${nome}\n\n- **Pasta local:** ${pasta}\n- **Repositório:** ${remoto}\n- **Como rodar/testar:** (preencher; o detalhe fica no README.md do projeto)\n\nMissões deste projeto: campo \`projeto: ${nome}\` na tarefa. Sessões: \`sessoes/<agente>/AAAA-MM-DD-${nome}-assunto.md\`.\n`);
 grava(join(dest, "contexto.md"), `# Contexto — ${nome}\n\nDecisões, glossário e pontos de atenção deste projeto (só da guilda; não sobem no repositório dele).\n`);

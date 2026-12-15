@@ -50,3 +50,7 @@ Brecha de segurança encontrada bloqueia a geração até ser resolvida ou a pes
 - Faça a revisão de brechas uma última vez. Valide: `name` igual ao nome da pasta, `description` presente e específica, sem segredos, scripts executam.
 - Atualize o rascunho: `status: gerada`, `atualizada`, e preencha "Resultado" (onde ficou e como usar/testar).
 - Registre um resumo da sessão em `sessoes/<agente>/` e avise a pessoa para abrir uma sessão nova (skills só carregam no início).
+
+## Propor para a equipe (opcional)
+
+Pergunte se deseja contribuir e qual é o repositório de skills. Prepare uma branch com a skill genérica e uma proposta com quando usar, quando evitar, um exemplo que ativa a skill e outro que não ativa. Teste os dois casos. Revise todo o diff para excluir segredos, dados pessoais e contexto de missões. Mostre o destino e a proposta. Somente após o ok publique a branch e abra o PR. Se a pessoa recusar, mantenha a skill local.

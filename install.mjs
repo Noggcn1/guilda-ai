@@ -3,6 +3,8 @@
 //   node install.mjs [--base <pasta>] [--herdr <pasta do herdr-app>] [--sem-herdr] [--instalar-herdr] [--sem-ligar] [--sem-skills-extras]
 // Sem argumentos, PERGUNTA onde ficará a base (a pasta com tarefas, regras e contexto).
 // Nunca sobrescreve arquivos existentes na base.
+import { registrar } from "./versao.mjs";
+import { consentir, configurado } from "./herdr/guild-menu/jev.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -47,6 +49,10 @@ if (!semHerdr) {
   if (herdr === resolve("")) herdr = null;
   else if (!temLayout(herdr)) console.log("Aviso: o layout traveler ainda não existe (o HERDR cria ao abrir pela primeira vez). Abra o HERDR uma vez e rode este instalador de novo; ele é idempotente e acrescenta o Grimório e o Laboratório.");
 }
+let resposta = flag("--jev");
+if (!configurado() && !resposta && process.stdin.isTTY && !args.includes("--aceitar"))
+  resposta = await ask("Permitir ao Jev enviar ao OpenRouter título, objetivo, contexto, critérios ou próximo passo, foco e dados das skills? Veja docs/manual-jev-openrouter.md (sim/nao)", "nao");
+if (resposta) consentir(resposta);
 rl.close();
 
 // 1) Base: copia o modelo sem sobrescrever nada.
@@ -59,7 +65,12 @@ function copiar(de, para) {
     else if (!existsSync(b)) writeFileSync(b, readFileSync(a)); // nunca sobrescreve
   }
 }
+const novo = !existsSync(join(base, "AGENTS.md"));
+const meta = join(base, ".guilda-versao.json");
+const remoto = flag("--base-remoto") || (existsSync(meta) && JSON.parse(readFileSync(meta)).remoto) || "(base privada local)";
+if (!/^(https:\/\/[\w.-]+\/[\w./-]+|git@[\w.-]+:[\w./-]+|\(base privada local\))$/.test(remoto)) throw Error("Use um remoto sem credenciais");
 copiar(join(AQUI, "template"), base);
+registrar(base, AQUI, remoto, novo);
 console.log(`Base pronta em: ${base}`);
 
 // 2) Painel do HERDR: copia o mod trocando os marcadores pelo caminho da base.

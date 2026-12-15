@@ -11,14 +11,14 @@
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
-import { chamarJev, probNoul } from "./jev.mjs";
+import { consentir, chamarJev, probNoul } from "./jev.mjs";
 import { instaladas, lerUso } from "../skills-menu/uso.mjs";
 
 const ROOT = process.env.GUILDA_DIR || "__GUILDA_DIR__";
 const STATUS = ["pendentes", "em-andamento", "concluidas"];
 const FORMAS = ["missao", "dungeon", "suporte"]; // missão comum, dungeon (várias threads) ou suporte a outra pessoa
 const TYPES = ["task", "estudo", "analise", "correcao", "melhoria"];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString("sv-SE");
 const dir = (s) => join(ROOT, "tarefas", s);
 
 function front(text) {
@@ -73,7 +73,7 @@ function list() {
       const threads = lista.length;
       const nivel = Number.parseInt(fm.dificuldade, 10);
       return {
-        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", fase: FASES.includes(fm.fase) ? fm.fase : "", threads, lista,
+        dificuldade: nivel >= 1 && nivel <= 5 ? nivel : 0, dungeon: fm.forma === "dungeon", forma: FORMAS.includes(fm.forma) ? fm.forma : "missao", para: fm.para || "", origem: fm.origem || "", plano: fm.fase === "aprovacao" ? section(text, "Plano") : "", fase: FASES.includes(fm.fase) ? fm.fase : "", threads, lista,
         file: f, path, status: s,
         titulo: fm.titulo || f.replace(/\.md$/, ""),
         agente: fm.agente || "", projeto: fm.projeto || "", tipo: fm.tipo || "task", skills: listaSkills(fm.skills),
@@ -103,7 +103,7 @@ function slug(t) {
 }
 
 // Fases da missão Solo: análise (modelo pelas estrelas que o Jev dá ao plano) → execução (modelo pelo nível, até ★3).
-const FASES = ["analise", "execucao", "executando"];
+const FASES = ["analise", "aprovacao", "execucao", "executando"];
 
 function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
   const forma = FORMAS.includes(formaIn) ? formaIn : "missao";
@@ -123,7 +123,12 @@ function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
 }
 
 // Muda um campo permitido da frontmatter: titulo (renomear) ou dificuldade (1 a 5).
-function set(file, campo, valor) {
+function section(text, name) {
+  return text.split(/^##[ \t]+/m).slice(1).find(s => s.split("\n")[0].trim() === name)
+    ?.split("\n").slice(1).join("\n").replace(/<!--[\s\S]*?-->/g, "").trim() || "";
+}
+
+function set(file, campo, valor, approve = false) {
   if (basename(file) !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
   const from = STATUS.find((s) => existsSync(join(dir(s), file)));
   if (!from) throw new Error("tarefa não encontrada");
@@ -134,7 +139,14 @@ function set(file, campo, valor) {
   else if (campo === "skills") { v = listaSkills(v).join(", "); }
   else throw new Error("campo não permitido");
   const path = join(dir(from), file);
-  writeFileSync(path, setFront(readFileSync(path, "utf8"), { [campo]: v, atualizada: today() }));
+  const text = readFileSync(path, "utf8");
+  if (campo === "fase") {
+    const fase = front(text).fase;
+    if (["aprovacao", "execucao"].includes(v) && !section(text, "Plano")) throw new Error("Preencha ## Plano");
+    if (v === "execucao" && (!approve || fase !== "aprovacao")) throw new Error("Aprove o plano no cartão");
+    if (v === "executando" && fase !== "execucao") throw new Error("Execução indisponível");
+  }
+  writeFileSync(path, setFront(text, { [campo]: v, atualizada: today() }));
   return { file, [campo]: v };
 }
 
@@ -147,7 +159,14 @@ function move(file, to) {
   const src = join(dir(from), file), dst = join(dir(to), file);
   if (existsSync(dst)) throw new Error("já existe no destino");
   mkdirSync(dir(to), { recursive: true });
-  writeFileSync(src, setFront(readFileSync(src, "utf8"), { atualizada: today() }));
+  const text = readFileSync(src, "utf8");
+  const changes = { atualizada: today() };
+  if (to === "concluidas") {
+    const missing = [!front(text).agente && "agente", !section(text, "Resultado") && "## Resultado"].filter(Boolean);
+    if (missing.length) throw new Error("Preencha " + missing.join(" e "));
+    changes.fase = "";
+  }
+  writeFileSync(src, setFront(text, changes));
   renameSync(src, dst);
   return { file, status: to, from };
 }
@@ -209,15 +228,18 @@ function candidatasSkills(fm, texto) {
   const norm = (x) => String(x).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   let uso, nomes;
   try { uso = lerUso(ROOT); nomes = new Map(instaladas().map((s) => [s.name, s.description])); } catch { return []; }
-  const t = norm(texto), tipo = norm(fm.tipo || "task");
+  const words = x => " " + norm(x).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  const t = words(texto), tipo = norm(fm.tipo || "task");
   return Object.entries(uso).filter(([nome]) => nomes.has(nome)).map(([nome, u]) => {
     let pts = u.tipos.includes(tipo) ? 3 : 0;
-    for (const w of [...u.palavras, ...u.areas]) if (w && t.includes(norm(w))) pts++;
+    for (const w of [...u.palavras, ...u.areas]) if (w && t.includes(words(w))) pts++;
     return { nome, pts, quando: u.quando, naoQuando: u.naoQuando, descricao: String(nomes.get(nome) ?? "").slice(0, 300) };
   }).filter((c) => c.pts > 0).sort((a, b) => b.pts - a.pts || a.nome.localeCompare(b.nome)).slice(0, 8);
 }
 
-function jev(file, foco) {
+function jev(file, foco, offline = false) {
+  const comparar = foco === "--comparar";
+  if (comparar) foco = "";
   if (basename(file ?? "") !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
   const from = STATUS.find((s) => existsSync(join(dir(s), file)));
   if (!from) throw new Error("tarefa não encontrada");
@@ -252,23 +274,32 @@ function jev(file, foco) {
   candidatas.forEach((_c, i) => {
     pedido.questions[`skill_${i + 1}`] = { type: "noul", instructions: `skill_${i + 1} (see skills_candidatas) is relevant to ${thread ? "this thread's focus: the agent doing it" : "this mission: the agents planning and executing it"} would benefit from loading it at the start.` };
   });
-  const out = chamarJev(pedido, { root: ROOT, timeout: 60 });
+  const nivel = n => ({ claude: n === 1 ? "haiku" : n <= 3 ? "sonnet" : "opus", esforco: n <= 2 ? "low" : "medium" });
+  const local = { nivel: nivel(Number(fm.dificuldade) || 3), origem: "local", estrelas: Number(fm.dificuldade) || 3, skills: listaSkills(fm.skills || ""), candidatas };
+  const fallback = () => comparar ? { local, jev: null } : local;
+  if (offline || /^(nao|não)$/i.test(fm.jev)) return fallback();
+  let out;
+  try { out = chamarJev(pedido, { root: ROOT, timeout: 60 }); }
+  catch { return fallback(); }
   const nota = out.answers?.estrelas?.score;
-  if (typeof nota !== "number") throw new Error("Jev sem nota");
+  if (typeof nota !== "number") return fallback();
   const skills = candidatas.map((c, i) => ({ nome: c.nome, p: probNoul(out.answers?.[`skill_${i + 1}`]) ?? 0 }))
     .filter((c) => c.p >= 0.6).sort((a, b) => b.p - a.p).slice(0, 6).map((c) => c.nome);
-  if (!foco) {
+  if (!foco && !comparar) {
     const path = join(dir(from), file);
     writeFileSync(path, setFront(readFileSync(path, "utf8"), { skills: skills.join(", ") }));
   }
   const usoSkills = Object.fromEntries(candidatas.filter((c) => skills.includes(c.nome)).map((c) => [c.nome, c.quando]));
-  return { estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, usoSkills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+  const result = { origem: "jev", estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, usoSkills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+  return comparar ? { local, jev: { ...result, nivel: nivel(result.estrelas) } } : result;
 }
 
 
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
-  const result = cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a, b) : list();
+  const result = cmd === "consentimento" ? consentir(a) : cmd === "aprovar" ? set(a, "fase", "execucao", true)
+    : cmd === "candidatas" ? jev(a, b, true)
+    : cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {
   process.stdout.write(JSON.stringify({ ok: false, error: String(e.message ?? e) }));

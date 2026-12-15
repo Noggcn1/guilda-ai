@@ -67,4 +67,15 @@ A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skil
 - [Conectar o Jev pelo OpenRouter](docs/manual-jev-openrouter.md)
 - [Uso das skills: folhas no Grimório e escolha pelo Jev](docs/manual-skills-uso.md)
 - [Conectar o MCP do Discord](docs/manual-mcp-discord.md)
+- [Conectar o MCP do ClickUp](docs/manual-clickup-mcp.md)
 - [Trocar o ícone do HERDR pelo Solarius](docs/manual-icone-herdr.md) (arquivos em `herdr/icone/`)
+
+## Operação e atualização
+
+O Gemini tem suporte manual. Abra a CLI na base e peça que leia AGENTS.md. O Herói e o Grimório integram Claude e Codex.
+
+Na instalação, --base-remoto aceita a URL da base sem credenciais. O [Jev](docs/manual-jev-openrouter.md) é opcional e exige consentimento. Consulte também o [MCP do GitHub](docs/manual-github-mcp.md).
+
+Execute `node atualizar.mjs --base "<base>"` na branch main limpa para consultar a versão e o histórico. Repita com --aceitar e --herdr "<herdr-app>" ou --sem-herdr. O atualizador faz backup das regras intactas. Se forem personalizadas ou não houver hash anterior, revise AGENTS.md.novo e integre as diferenças. Para instalações anteriores à primeira versão, atualize primeiro o clone limpo com git pull --ff-only.
+
+Use `node adopt.mjs --base "<base>" --pasta "<projeto>" --nome projeto --docs guia` ou --docs completo. Repita com --verificar para conferir os documentos do perfil. O comando retorna 1 se faltar conteúdo. Na retomada, ofereça o mapa Graphify se disponível e registre data e commit ou recusa na ficha.

@@ -29,7 +29,7 @@ links ou dados pessoais: isso vive na base privada do usuário.
 - Skills da missão: `board.mjs jev` também escolhe até 6 skills (pré-filtro local em `regras/skills-uso.md` da base);
   o "quando usar" e as folhas 🍃/🍂/⬜ ficam nesse arquivo, lido e gravado por `herdr/skills-menu/uso.mjs`
   (`docs/manual-skills-uso.md`). A chamada ao Jev é comum: `herdr/guild-menu/jev.mjs`.
-- Manuais passo a passo (sem dados pessoais): `docs/manual-jev-openrouter.md`, `docs/manual-mcp-discord.md` e `docs/manual-icone-herdr.md`
+- Manuais passo a passo (sem dados pessoais): `docs/manual-jev-openrouter.md`, `docs/manual-mcp-discord.md`, `docs/manual-clickup-mcp.md` e `docs/manual-icone-herdr.md`
   (ícone Solarius e script de troca em `herdr/icone/`).
 
 ## Armadilhas

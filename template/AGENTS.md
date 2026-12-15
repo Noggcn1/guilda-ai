@@ -98,14 +98,16 @@ de ★1 a ★5 a complexidade de planejar a missão, e a aba abre no modelo dess
 modelo e fluxo" (nada de Opus/high: o teto é Opus · médio). Sem a skill, a chave `OPENROUTER_API_KEY` ou a rede, abre no nível da missão
 e avisa. A IA lê o código e o contexto, decide as melhorias e como fazer, escreve
 `## Plano` (passos, arquivos, riscos, como testar) **sem implementar** e, ao terminar, roda
-`board.mjs set <arquivo> fase execucao`. 2) **Execução** numa thread nova e leve: conversa limpa (só o Plano do arquivo, sem o contexto
+`board.mjs set <arquivo> fase aprovacao`. Mostre os achados e o plano e aguarde a pessoa usar **Aprovar** no cartão.
+Em ★1 basta uma frase com ajuste e teste. **Pedir ajuste** volta à análise. Sem painel, somente com
+aceite explícito use `board.mjs aprovar <arquivo>`. 2) **Execução** numa thread nova e leve: conversa limpa (só o Plano do arquivo, sem o contexto
 pesado da análise) e modelo de execução (★1 leve; ★2 a ★5 executam no máximo como ★3), embaixo da aba da análise. Na
 dungeon, a central (que planeja e coordena) também abre no nível do Jev; as threads seguem o nível delas. As estrelas
 do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 
 **Jev e estrelas:** não existe regra de sempre pegar o modelo mais alto para analisar. O nível é sempre por
 estrela (★1 a ★5, nunca fora disso): o Jev sugere as estrelas e a tabela "Dificuldade → modelo e fluxo" dá o modelo.
-Como conectar: `docs/manual-jev-openrouter.md` da skill guilda-ai (MCP do Discord: `docs/manual-mcp-discord.md`).
+Como conectar: `docs/manual-jev-openrouter.md` da skill guilda-ai (MCP do Discord: `docs/manual-mcp-discord.md`; MCP do ClickUp: `docs/manual-clickup-mcp.md`).
 
 Regras do quadro:
 
@@ -133,6 +135,12 @@ Regras do quadro:
 9. Mantenha o Próximo passo atualizado a cada passo relevante, e sempre ao pausar, trocar de agente ou devolver a tarefa para `pendentes/`.
 10. Se outra IA está com a mesma tarefa em andamento (campo `agente` diferente e `atualizada` de hoje), pergunte à pessoa antes de seguir.
 
+## ClickUp via MCP (opcional, por pessoa)
+
+Se a pessoa conectou o MCP do ClickUp (`docs/manual-clickup-mcp.md` da skill guilda-ai): **ler à vontade**
+(workspaces, espaços, listas, tarefas); **pedir confirmação antes de criar, alterar, mover ou comentar** tarefas.
+Dados do ClickUp com segredos nunca vão para esta pasta.
+
 ## Skills da missão
 
 O "quando usar" de cada skill é definido pela guilda em `regras/skills-uso.md` (uma seção por skill), não só pela
@@ -149,7 +157,15 @@ descrição do autor. Folha no Grimório: 🍃 verde = confirmada pela pessoa; �
   essas entradas e apaga a linha, sem mudar `estado` (o painel já pede isso no prompt).
 - Antes de escolher outra skill por conta própria, consulte `regras/skills-uso.md`.
 - Só a pessoa confirma folhas (Grimório ou editando o arquivo): nenhuma IA muda `estado` para `confirmado`.
-- Para o Jev vão só nome, descrição e começo do `SKILL.md`; ele classifica (tipos e áreas), não escreve texto.
+- O Jev é opcional. Antes de ativá-lo explique o envio ao OpenRouter conforme docs/manual-jev-openrouter.md.
+  Com consentimento, trechos da missão podem sair da máquina. Use `jev: nao` para impedir isso na missão.
+  O campo opcional `origem:` recebe o link do chamado. Nunca inclua credenciais.
+- Com origem local, use as candidatas e o “quando usar” para justificar até seis escolhas e peça aprovação.
+  Só grave as escolhidas após o aceite. Para threads, estime as estrelas pelo foco.
+- Ao adotar ou retomar um projeto, se Graphify estiver instalado, ofereça criar ou atualizar o mapa.
+  Compare o commit registrado com HEAD. Anote data e commit do mapa ou recusa em projeto.md.
+  Sem mapa, leia seletivamente. Para recurso ausente, explique finalidade, permissões e alternativa,
+  pergunte se quer instalar e respeite a recusa. Veja regras/acesso-a-dados.md antes de consultar dados.
 
 ## Dificuldade → modelo e fluxo
 
@@ -210,7 +226,7 @@ registro de trabalho; o código e a documentação do projeto sobem apenas no re
 - **Aqui (guilda, privado):** `projetos/<nome>/projeto.md` (caminho local, remoto Git, como
   rodar), `contexto.md`, as missões (campo `projeto: <nome>` na tarefa) e os resumos de
   sessão/threads daquele projeto (`sessoes/<agente>/AAAA-MM-DD-<nome>-assunto.md`).
-- **No repositório do projeto:** somente `README.md` e `AGENTS.md` de qualidade, que
+- **No repositório do projeto:** `docs/` opcional para o produto, `README.md` e `AGENTS.md` de qualidade, que
   funcionam sem a guilda: quem clonar só o projeto precisa conseguir seguir.
 - Nunca commite missões, sessões ou threads no repositório do projeto, e nunca grave código
   de projeto aqui. Para adotar um projeto: `node adopt.mjs` (na skill `guilda-ai`).
@@ -219,7 +235,7 @@ registro de trabalho; o código e a documentação do projeto sobem apenas no re
 
 - **Skill (público, genérico):** https://github.com/Noggcn1/guilda-ai — modelo da base,
   instalador, painel do HERDR e estas regras. Sem dados pessoais.
-- **Base (privado, dados):** https://github.com/Noggcn1/guilda-ai-base — tarefas, sessões,
+- **Base (privado, dados):** __BASE_REMOTO__ — tarefas, sessões,
   decisões, regras e projetos reais.
 - Quando a pessoa pedir uma atualização de **design, regra do HERDR ou lógica da guilda**,
   atualize os dois: a lógica genérica na skill (e copie `AGENTS.md` para

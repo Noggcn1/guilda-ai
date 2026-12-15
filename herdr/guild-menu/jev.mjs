@@ -1,11 +1,20 @@
 // Chamada ao Jev (skill jev-openrouter, de quem a tiver instalada): acha a skill, a chave e o Python e manda um
 // pedido de julgamento estruturado (choice / noul / score). Usado pelo board.mjs (estrelas e skills da missão) e
 // pelo skills-menu/uso.mjs (folha amarela). Sem a skill, a chave ou a rede, lança erro.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 
+const config = join(homedir(), ".config", "guilda-ai");
+const consent = join(config, "jev.txt");
+export const configurado = () => existsSync(consent);
+export function consentir(valor) {
+  if (!["sim", "nao"].includes(valor)) throw new Error("Use consentimento sim ou nao");
+  mkdirSync(config, { recursive: true });
+  writeFileSync(consent, valor);
+  return { jev: valor };
+}
 let cache = null;
 function preparar(root) {
   if (cache) return cache;
@@ -27,6 +36,8 @@ function preparar(root) {
 
 // pedido = { state, questions }; devolve a resposta inteira do Jev (answers, model, usage).
 export function chamarJev(pedido, { root, timeout = 40 } = {}) {
+  if (!existsSync(consent) || readFileSync(consent, "utf8").trim() !== "sim")
+    throw new Error("Jev desligado. Consulte o manual antes de consentir.");
   const { script, env, py } = preparar(root);
   // A API recusa emoji ("invalid Unicode text"): tira os de apresentação emoji, o seletor de variação e o ZWJ.
   const input = JSON.stringify(pedido).replace(new RegExp(`[\\p{Emoji_Presentation}${String.fromCharCode(0xfe0f, 0x200d)}]`, "gu"), "");

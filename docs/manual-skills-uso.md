@@ -69,7 +69,7 @@ para o idioma que você usa na ferramenta e apaga a marca, sem mudar a folha. Co
 Ao abrir uma missão pelo **⚔ Herói**, o painel roda `board.mjs jev <arquivo>`:
 
 1. **Pré-filtro local (sem custo):** entre as skills instaladas com folha verde ou amarela, soma +3 se o tipo da missão
-   está em `tipos` e +1 para cada palavra-chave ou área encontrada no título, no objetivo e no contexto. Ficam as 5
+   está em `tipos` e +1 para cada palavra-chave ou área encontrada no título, no objetivo e no contexto. Ficam as 8
    maiores.
 2. **Mesma chamada da estrela:** o Jev recebe essas candidatas e devolve no máximo 6 (ou nenhuma).
 3. **Missão:** grava `skills: a, b` na frontmatter, e os prompts da Fase 1, da Fase 2 e da central dizem

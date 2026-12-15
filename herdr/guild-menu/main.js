@@ -343,9 +343,14 @@ export default class Salao extends View {
 
   // Nível da fase de plano: as estrelas que o Jev dá para planejar; se ele não responder, o nível da missão.
   async nivelPlano(task) {
-    notify({ title: "🔮 Consultando o Jev", body: `${task.titulo}: avaliando a complexidade do plano.`, level: "info" });
+    notify({ title: "🔮 Avaliando o plano", body: `${task.titulo}: avaliando a complexidade do plano.`, level: "info" });
     try {
       const j = await this.board_(["jev", task.file], 80000);
+      if (j.origem === "local") {
+        const opcoes = j.candidatas.map(c => c.nome + " — " + c.quando).join(" | ");
+        return { d: j.estrelas, skills: j.skills, uso: this.board?.usoSkills,
+          nota: "Origem local. Escolha até 6 skills pertinentes, explique e peça o ok antes de começar. Grave só as aprovadas no campo skills. Candidatas: " + (opcoes || "nenhuma") };
+      }
       avisarSkills(task.titulo, j.skills, { ...this.board?.usoSkills, ...j.usoSkills });
       return { d: j.estrelas, nota: `o Jev avaliou o plano em ★${j.estrelas}`, skills: j.skills ?? [], uso: { ...this.board?.usoSkills, ...j.usoSkills } };
     } catch (e) {
@@ -356,7 +361,7 @@ export default class Salao extends View {
 
   // A IA subiu a dificuldade (pedido mais aprofundado): a aba do Claude troca para o modelo e o
   // nível maiores na mesma conversa; a do Codex é avisada para reabrir pelo Herói.
-  // Fase 2 da Solo: a análise marcou "fase: execucao". A execução nasce como uma thread NOVA e leve: conversa limpa
+  // Fase 2 da Solo: a pessoa aprovou o plano. A execução nasce como uma thread NOVA e leve: conversa limpa
   // (sem o contexto pesado da análise, só o Plano do arquivo) e modelo de execução (no máximo o do ★3; ★1 = leve).
   // Abre embaixo da aba da análise, se ela estiver aberta; senão numa aba própria.
   async guardarExecucoes() {
@@ -372,13 +377,13 @@ export default class Salao extends View {
   async abrirExecucao() {
     for (const task of this.board?.["em-andamento"] ?? []) {
       if (task.fase !== "execucao") continue;
-      await this.board_(["set", task.file, "fase", "executando"]).catch(() => {});
+      try { await this.board_(["set", task.file, "fase", "executando"]); } catch { continue; }
       const d = Math.min(task.dificuldade || 3, EXECUCAO_MAX);
       const { model, effort } = nivel(d);
       const reg = (await this.lerMissoes()).m[tabName(task)];
       const ag = reg?.agente === "codex" || /codex/i.test(task.agente) ? "codex" : "claude";
       const arq = `tarefas/em-andamento/${task.file}`;
-      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se algo do plano não se sustentar, ajuste o plano no arquivo e registre o porquê.${carregar(task.skills, this.board?.usoSkills, this.board?.traduzirSkills)}`;
+      const ordem = `Fase 2 de 2 da missão ${arq}: EXECUÇÃO (thread leve). A análise já foi feita por outra IA: leia o AGENTS.md e o arquivo da missão, principalmente "## Plano", e siga o plano passo a passo sem refazer a análise. Registre o andamento (data e agente) e preencha o Resultado ao concluir. Se precisar alterar o plano, registre o motivo e volte à fase aprovacao antes de continuar.${carregar(task.skills, this.board?.usoSkills, this.board?.traduzirSkills)}`;
       const argv = heroArgv(ag, { dificuldade: d }, ordem);
       avisarSkills(task.titulo, task.skills, this.board?.usoSkills);
       const tab = this.missionTab(task);
@@ -470,11 +475,11 @@ export default class Salao extends View {
       : task.forma === "suporte" ? ` Esta é uma missão de suporte${task.para ? ` para ${task.para}` : ""}: o objetivo é apoiar outra pessoa; explique o que for feito de forma que ela consiga seguir sozinha depois.` : "";
     const arq = `tarefas/${task.status}/${task.file}`;
     // Solo nasce em duas fases: 1) análise e plano no nível que o Jev der ao plano; 2) execução no modelo do nível da
-    // missão (até ★3), aberta pelo painel quando a análise marca "fase: execucao". Dungeon: a central planeja (nível do Jev).
+    // missão (até ★3), aberta pelo painel quando a pessoa aprova o plano. Dungeon: a central planeja (nível do Jev).
     if (task.forma === "missao" && task.status === "pendentes") {
       cx.spawn(async () => {
         const { d, nota, skills, uso } = await this.nivelPlano(task);
-        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase execucao  (o painel abre a execução).${carregar(skills, uso, this.board?.traduzirSkills)}`;
+        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase aprovacao e aguarde a pessoa aprovar no cartão. Em ★1 basta uma frase com ajuste e teste.${carregar(skills, uso, this.board?.traduzirSkills)}`;
         // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
         await this.board_(["set", task.file, "fase", "analise"]).catch(() => {});
         this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, prompt), task.dificuldade);
@@ -749,6 +754,18 @@ export default class Salao extends View {
            act("back", "↩ Voltar", "Voltar ao quadro", (cx) => this.moveBoard(task.file, "pendentes", cx)),
            act("done", "✓ Cumprir", "Missão cumprida", (cx) => this.moveBoard(task.file, "concluidas", cx))]
         : [];
+    if (task.fase === "aprovacao" && !done) {
+      const decidir = (args) => (cx) => cx.spawn(async () => {
+        try {
+          await this.board_(args);
+          if (args[0] === "set") this.openPath(task.path);
+        } catch (e) { notify({ title: "Plano", body: String(e), level: "warning" }); }
+      });
+      actions.splice(0, actions.length,
+        act("plan", "Ver plano", task.plano, () => this.openPath(task.path)),
+        act("approve", "Aprovar", task.plano, decidir(["aprovar", task.file])),
+        act("revise", "Pedir ajuste", "Voltar à análise e abrir o arquivo para indicar alterações", decidir(["set", task.file, "fase", "analise"])));
+    }
     // Concluída: só o símbolo de reabrir, no canto do cartão.
     const reopen = div().id(`reopen-${task.file}`).flex_none().px(6).text_size(22).text_color(INK_DIM).cursor_pointer()
       .tooltip("Reabrir a missão (se não houver IA com ela aberta, pergunta qual usar)").hover((el) => el.text_color(INK))
@@ -758,7 +775,7 @@ export default class Salao extends View {
     const form = FORM[task.forma] ?? FORM.missao;
     const detail = dungeon ? ""
       : task.forma === "suporte" ? (task.para ? `para ${task.para}` : "apoio")
-      : task.fase === "analise" ? "🔍 análise" : task.fase ? "⚔ execução" : "";
+      : task.fase === "aprovacao" ? "⏳ Plano aguardando você" : task.fase === "analise" ? "🔍 análise" : task.fase ? "⚔ execução" : "";
     const info = h_flex().flex_none().gap(6).items_center().flex_wrap()
       .child(div().flex_none().px(6).py(1).rounded(3).text_size(13).bg(form.c).text_color("#fff8e6").child(`${form.icon} ${form.label}${detail ? ` · ${detail}` : ""}`))
       .child(div().flex_none().px(5).py(1).rounded(3).border(1).border_color(INK).text_size(12).text_color(INK).child(`${kind ? kind.icon : "📜"} ${(kind ? kind.label : "Missão").toUpperCase()}`));
@@ -779,6 +796,7 @@ export default class Salao extends View {
       .child(v_flex().flex_1().min_w(0).px(8).py(5).gap(3)
         .child(info)
         .child(info2)
+        .when(Boolean(task.origem), el => el.child(div().text_size(12).text_color(INK_DIM).truncate().tooltip(task.origem || "").child(task.origem || "")))
         .when(actions.length > 0, (el) => el.child(h_flex().gap(6).items_center().flex_wrap().pt(4).border_t(1).border_color(`${EDGE}66`).children(actions))));
     const rows = [div().flex_none().ml(22).mr(10).pb(5).child(card)];
     if (this.delegating?.file !== task.file) return rows;

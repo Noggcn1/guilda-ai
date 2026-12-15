@@ -1,3 +1,5 @@
 node_modules/
 *.log
 cloud.json
+herdr/*/gpui-kit.d.ts
+herdr/*/jsconfig.json

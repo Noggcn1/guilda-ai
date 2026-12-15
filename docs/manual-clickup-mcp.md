@@ -1,7 +1,7 @@
 # Manual: conectar o MCP do ClickUp (Claude Code e Codex)
 
 Servidor MCP oficial do ClickUp (beta): `https://mcp.clickup.com/mcp`. O login é OAuth pelo navegador
-(não aceita chave de API), então nenhum token fica em arquivo. Opcional, por pessoa.
+(não aceita chave de API), sem precisar incluir tokens no repositório. Opcional, por pessoa.
 
 ## 1. Ligar no Claude Code
 
@@ -21,8 +21,9 @@ Faça uma cópia de `~/.codex/config.toml` e acrescente:
 url = "https://mcp.clickup.com/mcp"
 ```
 
-Depois rode `codex mcp login clickup` (OAuth no navegador). Se a sua versão do Codex exigir uma opção para
-MCP remoto/OAuth, ative-a conforme a documentação dela.
+Depois rode `codex mcp login clickup` e mantenha o terminal aberto. Se o navegador não abrir, use o link exibido no terminal. Selecione o workspace e autorize o acesso. Se o prazo expirar, repita o comando e use o novo link.
+
+Confira o servidor com `codex mcp list`. Para validar a conexão, peça ao Codex que consulte o perfil autenticado com `clickup_get_user`. Essa consulta funciona mesmo quando a lista de espaços compartilhados aparece vazia.
 
 ## 3. Regra de uso
 

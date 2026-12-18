@@ -118,7 +118,7 @@ function add(titulo, tipo, projeto, dificuldade, formaIn, paraIn) {
   mkdirSync(dir("pendentes"), { recursive: true });
   let name = `${today()}-${slug(t)}.md`, n = 2;
   while (STATUS.some((s) => existsSync(join(dir(s), name)))) name = `${today()}-${slug(t)}-${n++}.md`;
-  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${forma !== "missao" ? `forma: ${forma}\n` : ""}${para ? `para: ${para}\n` : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Próximo passo\n\n## Resultado\n${forma === "dungeon" ? "\n## Threads\n" : ""}`;
+  const body = `---\ntitulo: ${t}\nagente: \nprojeto: ${proj}\ntipo: ${kind}\ndificuldade: ${nivel}\n${forma !== "missao" ? `forma: ${forma}\n` : ""}${para ? `para: ${para}\n` : ""}criada: ${today()}\natualizada: ${today()}\n---\n\n## Objetivo\n${t}\n\n## Contexto\n- Situação atual: \n- O que mudar: \n- Ambiente (produção ou teste): \n- Como conferir: \n\n## Critérios de pronto\n- [ ] \n\n## Andamento\n\n## Próximo passo\n\n## Resultado\n${forma === "dungeon" ? "\n## Threads\n" : ""}`;
   writeFileSync(join(dir("pendentes"), name), body, { flag: "wx" });
   return { file: name };
 }
@@ -261,7 +261,22 @@ const perguntasTriagem = () => Object.fromEntries(Object.entries(TRIAGEM).map(([
 function lerTriagem(answers) {
   return Object.fromEntries(Object.entries(TRIAGEM).map(([k, v]) => { const p = probNoul(answers?.[k]); return [k, { alerta: p !== null && p >= v.corte, p }]; }));
 }
+// Texto enviado à triagem: partes rotuladas, sem os itens vazios do modelo ("- [ ] ...", "- Como conferir: ").
+// O rótulo deixa o Jev separar "não disse como conferir" de "ainda não escrevi".
+const secaoDe = (text, nome) => text.match(new RegExp(`^## ${nome}\\s*\\r?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1].trim().slice(0, 1500) ?? "";
+const limpar = (x) => String(x ?? "").replace(/^- \[.\]\s*(\.\.\.)?\s*$/gm, "").replace(/^- [^:\n]{3,40}:\s*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+function textoPedido(text) {
+  const fm = front(text);
+  return [["Título", fm.titulo], ["Objetivo", secaoDe(text, "Objetivo")], ["Contexto", secaoDe(text, "Contexto")], ["Critérios de pronto", secaoDe(text, "Critérios de pronto")]]
+    .map(([r, x]) => [r, limpar(x)]).filter(([, x]) => x).map(([r, x]) => `[${r}] ${x}`).join("\n");
+}
 function triagem(texto) {
+  // Aceita o nome de uma missão (.md): relê o arquivo, útil depois de preencher o Contexto.
+  if (/^[^/\\]+\.md$/.test(String(texto ?? ""))) {
+    const de = STATUS.find((s) => existsSync(join(dir(s), texto)));
+    if (!de) throw new Error("tarefa não encontrada");
+    texto = textoPedido(readFileSync(join(dir(de), texto), "utf8"));
+  }
   texto = String(texto ?? "").trim();
   if (!texto) throw new Error("informe o texto do pedido");
   const out = chamarJev({ state: { demanda: texto.slice(0, 4000) }, questions: perguntasTriagem() }, { root: ROOT, timeout: 15 });
@@ -323,7 +338,7 @@ function jev(file, foco, offline = false) {
   // Sem os itens de modelo ("- [ ] ..."); se esta chamada falhar, as estrelas seguem valendo.
   let alertas = null;
   if (!foco) try {
-    alertas = triagem([fm.titulo, secao("Objetivo"), secao("Contexto"), secao("Critérios de pronto")].map((x) => String(x ?? "").replace(/^- \[.\] \.\.\.\s*$/gm, "").trim()).filter(Boolean).join("\n"));
+    alertas = triagem(textoPedido(text));
   } catch {}
   const usoSkills = Object.fromEntries(candidatas.filter((c) => skills.includes(c.nome)).map((c) => [c.nome, c.quando]));
   // O Jev costuma dar estrela baixa a mudança arriscada: com alerta de risco, o plano abre no mínimo em ★3.

@@ -74,7 +74,7 @@ const carregar = (skills, uso, pend) => traduzir(pend) + (skills?.length
 
 // Triagem do Jev (board.mjs jev): pedido incompleto ou mudança arriscada viram aviso na tela e ordem no prompt.
 const alertas = (t) => [
-  t?.falta?.alerta && { tela: "falta informação no pedido", ordem: " Alerta do Jev: parece faltar informação nesta missão. Antes de fechar o plano, confira e me pergunte o que faltar (o que mudar e como conferir que ficou pronto)." },
+  t?.falta?.alerta && { tela: "falta informação no pedido", ordem: " Alerta do Jev: parece faltar informação nesta missão. Antes de fechar o plano, pergunte-me o que faltar, de uma vez e em lista curta: o que exatamente muda, onde (arquivo, tela ou sistema), se é produção ou teste e como conferir que ficou pronto. Grave as respostas em ## Contexto e rode board.mjs triagem com o nome do arquivo da missão para conferir se o alerta saiu." },
   t?.risco?.alerta && { tela: "mudança arriscada: peça revisão", ordem: " Alerta do Jev: a mudança parece arriscada (produção, dinheiro, nota fiscal, login ou permissões). Ponha no plano como voltar atrás e deixe escrito que a execução pede o meu ok antes do passo arriscado." },
 ].filter(Boolean);
 

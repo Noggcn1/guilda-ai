@@ -1,3 +1,7 @@
+# 1.2.0 — 2026-12-18
+
+Pedido mais claro para o Jev: Contexto guiado na missão (situação, o que mudar, ambiente, como conferir), texto da triagem rotulado e sem campos vazios, e `board.mjs triagem <arquivo>` para reconferir depois de preencher.
+
 # 1.1.0 — 2026-12-18
 
 Triagem do Jev (falta de informação e risco), hook de pre-commit contra segredos, sessões do Claude guardadas por 365 dias e regras de fonte e origem das decisões.

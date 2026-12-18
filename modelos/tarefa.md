@@ -12,6 +12,10 @@ atualizada: AAAA-MM-DD
 O que precisa ser feito e por quê.
 
 ## Contexto
+- Situação atual: 
+- O que mudar: 
+- Ambiente (produção ou teste): 
+- Como conferir: 
 O que foi levantado antes de começar (cenário, restrições, links). Opcional.
 
 ## Critérios de pronto

@@ -86,6 +86,8 @@ formulário). Use `node <herdr>/mods/guild-menu/board.mjs add "<título>" <tipo>
 e **dificuldade** pela tabela "Dificuldade → modelo e fluxo" e preenche Objetivo e Contexto com o que
 a pessoa disse.
 
+**Contexto guiado:** a missão nasce com quatro linhas em `## Contexto`: Situação atual, O que mudar, Ambiente (produção ou teste) e Como conferir. Ao criar, a IA preenche o que a pessoa já disse e **pergunta de uma vez só o que sobrou** (lista curta), em vez de deixar em branco. Quanto mais completo o pedido, mais precisa a triagem do Jev; linha vazia não é enviada a ele.
+
 **Estrelas travadas:** a dificuldade não muda depois de criada, **a não ser que a pessoa peça algo
 mais detalhado ou aprofundado**. Aí a IA sobe a dificuldade
 (`board.mjs set <arquivo> dificuldade <n>`) e registra no Andamento. O painel troca sozinho o modelo
@@ -106,7 +108,7 @@ dungeon, a central (que planeja e coordena) também abre no nível do Jev; as th
 do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 
 **Triagem:** ao abrir o plano, o Jev também alerta se falta informação ou se a mudança é arriscada; a IA pergunta o que
-falta e prevê a volta. Não bloqueia; com risco, o plano abre no mínimo em ★3. Pedido avulso: `board.mjs triagem "<texto>"` (o texto vai ao OpenRouter: sem dados de
+falta e prevê a volta. Não bloqueia; com risco, o plano abre no mínimo em ★3. Depois de preencher o Contexto, `board.mjs triagem <arquivo-da-missão>` confere se o alerta saiu. Pedido avulso: `board.mjs triagem "<texto>"` (o texto vai ao OpenRouter: sem dados de
 cliente nem segredos; respeita `jev: nao`).
 
 **Jev e estrelas:** não existe regra de sempre pegar o modelo mais alto para analisar. O nível é sempre por

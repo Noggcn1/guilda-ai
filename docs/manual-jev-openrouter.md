@@ -59,6 +59,17 @@ A resposta traz `estrelas` (1 a 5), a nota bruta, a confiança e o custo.
 o painel mostra o aviso e o repassa à IA. Não bloqueia nem muda a dificuldade da missão; com alerta de risco, o plano abre no mínimo em ★3. O texto é enviado ao OpenRouter:
 não inclua dados de cliente nem segredos. Cortes em `TRIAGEM`, no `board.mjs`.
 
+### Como escrever um pedido que a triagem entende
+
+A triagem só vê o texto. Pedido vago gera alerta de falta (nos testes: 0,95); o mesmo pedido com as quatro linhas do `## Contexto` preenchidas caiu para 0,01. As partes vão rotuladas (`[Título]`, `[Objetivo]`, `[Contexto]`, `[Critérios de pronto]`) e as linhas vazias do modelo não são enviadas.
+
+1. **Situação atual:** onde estamos hoje (tela, arquivo, sistema).
+2. **O que mudar:** a mudança exata, sem "melhorar".
+3. **Ambiente:** produção ou teste. Mexer em dinheiro, acesso ou dados reais em produção liga o alerta de risco.
+4. **Como conferir:** o que a pessoa vê quando estiver pronto.
+
+Se o alerta de falta ligar, a IA pergunta o que sobrou, grava no Contexto e roda `board.mjs triagem <arquivo>` para conferir.
+
 ## Problemas comuns
 
 | Sintoma | Causa provável |

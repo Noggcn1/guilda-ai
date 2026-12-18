@@ -46,6 +46,13 @@ try {
     writeFileSync(cfg, JSON.stringify(j, null, 2) + "\n");
     console.log(`Claude: base liberada em permissions.additionalDirectories (${cfg})`);
   } else console.log("Claude: base já liberada");
+  // O Claude Code apaga sessões com mais de 30 dias por padrão; some a fonte de resumos e auditorias.
+  if (j.cleanupPeriodDays === undefined) {
+    j.cleanupPeriodDays = 365;
+    backup(cfg);
+    writeFileSync(cfg, JSON.stringify(j, null, 2) + String.fromCharCode(10));
+    console.log("Claude: cleanupPeriodDays = 365 (sessões guardadas por 1 ano)");
+  }
 } catch (e) {
   console.log(`Claude: acrescente "${baseFwd}" em permissions.additionalDirectories de ${cfg} (${e.message}).`);
 }

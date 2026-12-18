@@ -52,6 +52,13 @@ A resposta traz `estrelas` (1 a 5), a nota bruta, a confiança e o custo.
 - O Jev só sugere: as estrelas dele não mudam a `dificuldade` da missão.
 - Sem a skill, a chave ou a rede, o painel usa o nível da missão e avisa.
 
+## 6. Triagem: falta informação e risco
+
+`node <herdr>/mods/guild-menu/board.mjs triagem "<texto do pedido>"` devolve `falta` e `risco`, cada um com `alerta`
+(sim ou não) e `p` (0 a 1). O `board.mjs jev <arquivo>` faz o mesmo com título, Objetivo, Contexto e Critérios da missão, e
+o painel mostra o aviso e o repassa à IA. Não bloqueia nem muda a dificuldade da missão; com alerta de risco, o plano abre no mínimo em ★3. O texto é enviado ao OpenRouter:
+não inclua dados de cliente nem segredos. Cortes em `TRIAGEM`, no `board.mjs`.
+
 ## Problemas comuns
 
 | Sintoma | Causa provável |

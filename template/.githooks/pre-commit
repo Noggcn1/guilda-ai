@@ -1,0 +1,11 @@
+#!/bin/sh
+# Barra commit com segredo (chaves de API, tokens, senhas, chave privada). Nunca use --no-verify.
+# Segredo que já subiu precisa ser trocado, não só apagado.
+PADROES='sk-ant-[A-Za-z0-9_-]{10,}|sk-or-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[a-z]+://[^/[:space:]:@]+:[^/[:space:]@]+@|(password|senha|passwd|secret|api[_-]?key)[[:space:]]*[=:][[:space:]]*["'"'"']?[^[:space:]"'"'"'<>$]{6,}'
+ACHADOS=$(git diff --cached -U0 --no-color | grep -E '^\+[^+]' | grep -Eiq "$PADROES" && echo sim)
+if [ "$ACHADOS" = "sim" ]; then
+  echo "Commit barrado: há algo parecido com segredo nas linhas adicionadas." >&2
+  git diff --cached -U0 --no-color | grep -E '^\+[^+]' | grep -Ein "$PADROES" | cut -c1-80 | sed 's/^\([0-9]*:+\).\{0,12\}.*/\1 (trecho oculto)/' >&2
+  echo "Remova o segredo (e troque-o, se já saiu da máquina). Não use --no-verify." >&2
+  exit 1
+fi

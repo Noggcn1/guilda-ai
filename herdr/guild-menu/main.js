@@ -72,6 +72,12 @@ const carregar = (skills, uso, pend) => traduzir(pend) + (skills?.length
   ? ` Carregue no início as skills: ${skills.map((k) => usoTxt(k, uso)).join("; ")} (veja regras/skills-uso.md). Antes de começar, me diga quais skills vai usar e para quê e pergunte se pode seguir assim; só comece depois do meu ok.`
   : " Antes de começar, me diga se vai usar alguma skill (veja regras/skills-uso.md) e para quê e pergunte se pode seguir assim; só comece depois do meu ok.");
 
+// Triagem do Jev (board.mjs jev): pedido incompleto ou mudança arriscada viram aviso na tela e ordem no prompt.
+const alertas = (t) => [
+  t?.falta?.alerta && { tela: "falta informação no pedido", ordem: " Alerta do Jev: parece faltar informação nesta missão. Antes de fechar o plano, confira e me pergunte o que faltar (o que mudar e como conferir que ficou pronto)." },
+  t?.risco?.alerta && { tela: "mudança arriscada: peça revisão", ordem: " Alerta do Jev: a mudança parece arriscada (produção, dinheiro, nota fiscal, login ou permissões). Ponha no plano como voltar atrás e deixe escrito que a execução pede o meu ok antes do passo arriscado." },
+].filter(Boolean);
+
 function heroArgv(agent, task, prompt) {
   const d = task?.dificuldade || 0;
   if (!d) return [agent, prompt];
@@ -352,10 +358,12 @@ export default class Salao extends View {
           nota: "Origem local. Escolha até 6 skills pertinentes, explique e peça o ok antes de começar. Grave só as aprovadas no campo skills. Candidatas: " + (opcoes || "nenhuma") };
       }
       avisarSkills(task.titulo, j.skills, { ...this.board?.usoSkills, ...j.usoSkills });
-      return { d: j.estrelas, nota: `o Jev avaliou o plano em ★${j.estrelas}`, skills: j.skills ?? [], uso: { ...this.board?.usoSkills, ...j.usoSkills } };
+      const av = alertas(j.triagem);
+      if (av.length) notify({ title: `⚠ Jev: ${av.map((x) => x.tela).join(" · ")}`, body: task.titulo, level: "warning" });
+      return { alerta: av.map((x) => x.ordem).join(""), d: j.estrelas, nota: `o Jev avaliou o plano em ★${j.estrelas}`, skills: j.skills ?? [], uso: { ...this.board?.usoSkills, ...j.usoSkills } };
     } catch (e) {
       notify({ title: "Jev não respondeu: plano no nível da missão", body: String(e.message ?? e).slice(0, 200), level: "warning" });
-      return { d: task.dificuldade || 0, nota: "o Jev não respondeu, então você está no nível da missão", skills: task.skills ?? [], uso: this.board?.usoSkills };
+      return { alerta: "", d: task.dificuldade || 0, nota: "o Jev não respondeu, então você está no nível da missão", skills: task.skills ?? [], uso: this.board?.usoSkills };
     }
   }
 
@@ -478,8 +486,9 @@ export default class Salao extends View {
     // missão (até ★3), aberta pelo painel quando a pessoa aprova o plano. Dungeon: a central planeja (nível do Jev).
     if (task.forma === "missao" && task.status === "pendentes") {
       cx.spawn(async () => {
-        const { d, nota, skills, uso } = await this.nivelPlano(task);
-        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase aprovacao e aguarde a pessoa aprovar no cartão. Em ★1 basta uma frase com ajuste e teste.${carregar(skills, uso, this.board?.traduzirSkills)}`;
+
+        const { d, nota, skills, uso, alerta } = await this.nivelPlano(task);
+        const prompt = `Fase 1 de 2 da missão ${arq}: ANÁLISE E PLANO (${nota}; a execução virá depois, numa thread leve). Siga o AGENTS.md desta pasta: mova a missão para em-andamento e preencha o agente. Leia o código e o contexto, veja o que tem para fazer, decida as melhorias e COMO cada uma será feita. Não implemente nada. Escreva o plano numa seção "## Plano" do arquivo (passos numerados, arquivos a mexer, riscos e como testar), atualize Critérios de pronto e Próximo passo e registre no Andamento "- AAAA-MM-DD (${agent}): Análise concluída". Se precisar de decisão minha, pergunte antes de fechar o plano. Ao terminar, rode: node "${BOARD}" set ${task.file} fase aprovacao e aguarde a pessoa aprovar no cartão. Em ★1 basta uma frase com ajuste e teste.${alerta}${carregar(skills, uso, this.board?.traduzirSkills)}`;
         // Grava a fase antes de abrir a IA (ela vai mover o arquivo para em-andamento).
         await this.board_(["set", task.file, "fase", "analise"]).catch(() => {});
         this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, prompt), task.dificuldade);
@@ -489,8 +498,8 @@ export default class Salao extends View {
     const prompt = `Pegue a tarefa ${arq} seguindo o AGENTS.md desta pasta: mova para em-andamento, registre o andamento e preencha o Resultado ao concluir.${thread}`;
     if (task.forma !== "dungeon") { avisarSkills(task.titulo, task.skills, this.board?.usoSkills); this.abrirMissao(task, agent, tabName(task), heroArgv(agent, task, prompt + carregar(task.skills, this.board?.usoSkills, this.board?.traduzirSkills))); return; }
     cx.spawn(async () => {
-      const { d, nota, skills, uso } = await this.nivelPlano(task);
-      this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)${carregar(skills, uso, this.board?.traduzirSkills)}`), task.dificuldade);
+      const { d, nota, skills, uso, alerta } = await this.nivelPlano(task);
+      this.abrirMissao({ ...task, dificuldade: d }, agent, tabName(task), heroArgv(agent, { dificuldade: d }, `${prompt} (Nível da central: ${nota}.)${alerta}${carregar(skills, uso, this.board?.traduzirSkills)}`), task.dificuldade);
     });
   }
 

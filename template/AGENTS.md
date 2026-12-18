@@ -105,6 +105,10 @@ pesado da análise) e modelo de execução (★1 leve; ★2 a ★5 executam no m
 dungeon, a central (que planeja e coordena) também abre no nível do Jev; as threads seguem o nível delas. As estrelas
 do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 
+**Triagem:** ao abrir o plano, o Jev também alerta se falta informação ou se a mudança é arriscada; a IA pergunta o que
+falta e prevê a volta. Não bloqueia; com risco, o plano abre no mínimo em ★3. Pedido avulso: `board.mjs triagem "<texto>"` (o texto vai ao OpenRouter: sem dados de
+cliente nem segredos; respeita `jev: nao`).
+
 **Jev e estrelas:** não existe regra de sempre pegar o modelo mais alto para analisar. O nível é sempre por
 estrela (★1 a ★5, nunca fora disso): o Jev sugere as estrelas e a tabela "Dificuldade → modelo e fluxo" dá o modelo.
 Como conectar: `docs/manual-jev-openrouter.md` da skill guilda-ai (MCP do Discord: `docs/manual-mcp-discord.md`; MCP do ClickUp: `docs/manual-clickup-mcp.md`).
@@ -203,8 +207,12 @@ nunca no repositório público da skill nem no de um projeto. Não grave segredo
 - Antes de começar algo, **liste** os resumos de sessão dos últimos 2 dias de todas as IAs e abra
   só os que citam a tarefa, o projeto ou os mesmos arquivos. Leia as tarefas de `em-andamento/`
   do mesmo projeto, para não repetir nem atropelar o trabalho de outra IA.
-- Decisões que valem para todos vão para `contexto/decisoes.md`, com data e motivo.
-- Nunca grave segredos (senhas, tokens, chaves) em nenhum arquivo desta pasta.
+- Decisões que valem para todos vão para `contexto/decisoes.md`, com data, motivo e link para a missão ou
+  sessão que as gerou.
+- **Fato ≠ hipótese:** Resultado, decisões e relatórios de thread citam a fonte (arquivo, commit, comando) e
+  marcam "(inferido)" no que não foi verificado.
+- Nunca grave segredos (senhas, tokens, chaves) em nenhum arquivo desta pasta. O hook `.githooks/pre-commit`
+  barra commits com segredo: nunca use `--no-verify`, e segredo que subiu tem que ser trocado.
 
 ## Economia de tokens
 

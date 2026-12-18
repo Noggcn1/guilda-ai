@@ -72,6 +72,14 @@ if (!/^(https:\/\/[\w.-]+\/[\w./-]+|git@[\w.-]+:[\w./-]+|\(base privada local\))
 copiar(join(AQUI, "template"), base);
 registrar(base, AQUI, remoto, novo);
 console.log(`Base pronta em: ${base}`);
+// Se a base já é um repositório Git: trava de segredo no commit e caminhos longos do Windows.
+if (existsSync(join(base, ".git"))) {
+  try {
+    execFileSync("git", ["-C", base, "config", "core.hooksPath", ".githooks"]);
+    if (process.platform === "win32") execFileSync("git", ["-C", base, "config", "core.longpaths", "true"]);
+    console.log("Git da base: hook de pre-commit contra segredos ativado (.githooks).");
+  } catch (e) { console.log(`Não consegui configurar o Git da base (${String(e.message).split(String.fromCharCode(10))[0]}). Rode: git config core.hooksPath .githooks`); }
+} else console.log("A base ainda não é um repositório Git. Depois de `git init`, rode: git config core.hooksPath .githooks");
 
 // 2) Painel do HERDR: copia o mod trocando os marcadores pelo caminho da base.
 if (herdr) {

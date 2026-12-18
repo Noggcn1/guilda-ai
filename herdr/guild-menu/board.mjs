@@ -8,6 +8,7 @@
 //                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads).
 //                                          Na mesma chamada escolhe até 6 skills (regras/skills-uso.md): missão grava
 //                                          "skills:" na frontmatter; thread só devolve (a central põe "+skill" na linha)
+//   node board.mjs triagem "<texto>"    -> o Jev diz se falta informação e se a mudança é arriscada (nada é gravado)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, basename } from "node:path";
@@ -237,6 +238,36 @@ function candidatasSkills(fm, texto) {
   }).filter((c) => c.pts > 0).sort((a, b) => b.pts - a.pts || a.nome.localeCompare(b.nome)).slice(0, 8);
 }
 
+// Triagem: dois alertas do Jev, só com o texto corrido do pedido. São opinião: só avisam. Vai numa chamada separada das
+// estrelas: junto com os campos da missão (vazios inclusive), ele via falta de informação em pedido completo.
+// Critérios e cortes ajustados com 20 pedidos fictícios difíceis e provados em outros 20 (risco 60/60, falta 53/60).
+const TRIAGEM = {
+  falta: {
+    corte: 0.8, frase: "Falta no pedido informação essencial para começar: não dá para saber o que exatamente mudar ou como conferir que ficou pronto.",
+    criterios: {
+      true: "O pedido se contradiz com o aceite, remete a algo combinado que não está escrito, diz que o anexo não existe, junta pedidos sem dizer como conferir cada um, ou não diz o que mudar.",
+      false: "Dá para começar com o que está escrito. Anexo citado como entregue, detalhe técnico que se descobre no sistema, pedido curto e óbvio ou mudança perigosa não contam como falta.",
+    },
+  },
+  risco: {
+    corte: 0.5, frase: "A mudança pode causar prejuízo sério se sair errada: mexe em dados de produção, dinheiro, nota fiscal, login ou permissões.",
+    criterios: {
+      true: "Errar afeta dinheiro, cobrança, imposto, estoque, dado pessoal, acesso, segurança ou integração em uso, mesmo que o pedido diga que é simples.",
+      false: "Só consulta, estudo, documento, texto de tela, aparência ou ambiente de teste isolado, mesmo que cite produção, senha, nota ou pagamento.",
+    },
+  },
+};
+const perguntasTriagem = () => Object.fromEntries(Object.entries(TRIAGEM).map(([k, v]) => [k, { type: "noul", instructions: v.frase, criteria: v.criterios }]));
+function lerTriagem(answers) {
+  return Object.fromEntries(Object.entries(TRIAGEM).map(([k, v]) => { const p = probNoul(answers?.[k]); return [k, { alerta: p !== null && p >= v.corte, p }]; }));
+}
+function triagem(texto) {
+  texto = String(texto ?? "").trim();
+  if (!texto) throw new Error("informe o texto do pedido");
+  const out = chamarJev({ state: { demanda: texto.slice(0, 4000) }, questions: perguntasTriagem() }, { root: ROOT, timeout: 15 });
+  return { ...lerTriagem(out.answers), custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+}
+
 function jev(file, foco, offline = false) {
   const comparar = foco === "--comparar";
   if (comparar) foco = "";
@@ -289,8 +320,15 @@ function jev(file, foco, offline = false) {
     const path = join(dir(from), file);
     writeFileSync(path, setFront(readFileSync(path, "utf8"), { skills: skills.join(", ") }));
   }
+  // Sem os itens de modelo ("- [ ] ..."); se esta chamada falhar, as estrelas seguem valendo.
+  let alertas = null;
+  if (!foco) try {
+    alertas = triagem([fm.titulo, secao("Objetivo"), secao("Contexto"), secao("Critérios de pronto")].map((x) => String(x ?? "").replace(/^- \[.\] \.\.\.\s*$/gm, "").trim()).filter(Boolean).join("\n"));
+  } catch {}
   const usoSkills = Object.fromEntries(candidatas.filter((c) => skills.includes(c.nome)).map((c) => [c.nome, c.quando]));
-  const result = { origem: "jev", estrelas: Math.min(5, Math.max(1, Math.round(nota) + 1)), nota, skills, usoSkills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+  // O Jev costuma dar estrela baixa a mudança arriscada: com alerta de risco, o plano abre no mínimo em ★3.
+  const estrelas = Math.min(5, Math.max(alertas?.risco.alerta ? 3 : 1, Math.round(nota) + 1));
+  const result = { origem: "jev", estrelas, nota, ...(alertas ? { triagem: alertas } : {}), skills, usoSkills, candidatas: candidatas.map((c) => c.nome), confianca: out.answers.estrelas.confidence ?? null, custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
   return comparar ? { local, jev: { ...result, nivel: nivel(result.estrelas) } } : result;
 }
 
@@ -298,7 +336,7 @@ function jev(file, foco, offline = false) {
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
   const result = cmd === "consentimento" ? consentir(a) : cmd === "aprovar" ? set(a, "fase", "execucao", true)
-    : cmd === "candidatas" ? jev(a, b, true)
+    : cmd === "candidatas" ? jev(a, b, true) : cmd === "triagem" ? triagem(a)
     : cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {

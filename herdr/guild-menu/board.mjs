@@ -8,6 +8,8 @@
 //                                          com foco, para EXECUTAR aquela thread (vira o ★N da linha em ## Threads).
 //                                          Na mesma chamada escolhe até 6 skills (regras/skills-uso.md): missão grava
 //                                          "skills:" na frontmatter; thread só devolve (a central põe "+skill" na linha)
+//   node board.mjs triagem-nota <arq.md> <falta|risco> <certo|falso|perdido>  -> registra o veredito da pessoa no Andamento
+//   node board.mjs triagem-relatorio    -> junta os vereditos e sugere cortes para a triagem
 //   node board.mjs triagem "<texto>"    -> o Jev diz se falta informação e se a mudança é arriscada (nada é gravado)
 // O status é a pasta; mudar de status é mover o arquivo (regras em AGENTS.md da guilda).
 import { readdirSync, readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -265,9 +267,16 @@ function lerTriagem(answers) {
 // O rótulo deixa o Jev separar "não disse como conferir" de "ainda não escrevi".
 const secaoDe = (text, nome) => text.match(new RegExp(`^## ${nome}\\s*\\r?\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1].trim().slice(0, 1500) ?? "";
 const limpar = (x) => String(x ?? "").replace(/^- \[.\]\s*(\.\.\.)?\s*$/gm, "").replace(/^- [^:\n]{3,40}:\s*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+// Opt-in: só vai ao Jev o que a pessoa escrever na linha "resumo-jev:" da ficha (projetos/<nome>/projeto.md), até 200 caracteres.
+function resumoProjeto(proj) {
+  try {
+    const t = readFileSync(join(ROOT, "projetos", basename(String(proj ?? "")), "projeto.md"), "utf8");
+    return t.match(/^resumo-jev:[ \t]*(.+)$/m)?.[1].trim().slice(0, 200) ?? "";
+  } catch { return ""; }
+}
 function textoPedido(text) {
   const fm = front(text);
-  return [["Título", fm.titulo], ["Objetivo", secaoDe(text, "Objetivo")], ["Contexto", secaoDe(text, "Contexto")], ["Critérios de pronto", secaoDe(text, "Critérios de pronto")]]
+  return [["Projeto", resumoProjeto(fm.projeto)], ["Título", fm.titulo], ["Objetivo", secaoDe(text, "Objetivo")], ["Contexto", secaoDe(text, "Contexto")], ["Critérios de pronto", secaoDe(text, "Critérios de pronto")]]
     .map(([r, x]) => [r, limpar(x)]).filter(([, x]) => x).map(([r, x]) => `[${r}] ${x}`).join("\n");
 }
 function triagem(texto) {
@@ -281,6 +290,60 @@ function triagem(texto) {
   if (!texto) throw new Error("informe o texto do pedido");
   const out = chamarJev({ state: { demanda: texto.slice(0, 4000) }, questions: perguntasTriagem() }, { root: ROOT, timeout: 15 });
   return { ...lerTriagem(out.answers), custo: out.usage?.cost ?? null, modelo: out.model ?? "" };
+}
+
+// Andamento: acrescenta uma linha no fim da seção "## Andamento" (antes da próxima seção).
+function andamento(path, linha) {
+  const t = readFileSync(path, "utf8");
+  const m = t.match(/^## Andamento[^\n]*\n/m);
+  if (!m) return;
+  const ini = m.index + m[0].length;
+  const prox = t.slice(ini).search(/^## /m);
+  const fim = prox < 0 ? t.length : ini + prox;
+  const corpo = t.slice(ini, fim).replace(/\s+$/, "");
+  writeFileSync(path, t.slice(0, ini) + (corpo ? corpo + "\n" : "") + linha + "\n" + (prox < 0 ? "" : "\n") + t.slice(fim));
+}
+const fmtP = (a) => `p=${a.p === null || a.p === undefined ? "?" : a.p.toFixed(2)} ${a.alerta ? "alerta" : "ok"}`;
+function acharMissao(file) {
+  if (basename(file ?? "") !== file || !file.endsWith(".md")) throw new Error("arquivo inválido");
+  const s = STATUS.find((x) => existsSync(join(dir(x), file)));
+  if (!s) throw new Error("tarefa não encontrada");
+  return join(dir(s), file);
+}
+// Registra o que a pessoa concluiu sobre um alerta: certo (alerta correto), falso (alarme falso) ou perdido (devia ter alertado).
+function triagemNota(file, qual, veredito) {
+  if (!["falta", "risco"].includes(qual)) throw new Error("alerta: falta | risco");
+  if (!["certo", "falso", "perdido"].includes(veredito)) throw new Error("veredito: certo | falso | perdido");
+  andamento(acharMissao(file), `- ${today()} (pessoa): Triagem ${qual}: ${veredito}`);
+  return { registrado: true };
+}
+// Junta o que o Andamento das missões registrou (última triagem do Jev + vereditos da pessoa) e sugere cortes.
+function triagemRelatorio() {
+  const amostras = { falta: [], risco: [] };
+  for (const s of STATUS) {
+    let arqs = [];
+    try { arqs = readdirSync(dir(s)).filter((f) => f.endsWith(".md")); } catch {}
+    for (const f of arqs) {
+      const t = readFileSync(join(dir(s), f), "utf8");
+      const jevs = [...t.matchAll(/^- .*\(jev\): Triagem: falta p=(\S+) (?:ok|alerta) · risco p=(\S+) (?:ok|alerta)/gm)].pop();
+      if (!jevs) continue;
+      const p = { falta: Number(jevs[1]), risco: Number(jevs[2]) };
+      for (const qual of ["falta", "risco"]) {
+        const v = [...t.matchAll(new RegExp(`^- .*\\(pessoa\\): Triagem ${qual}: (certo|falso|perdido)`, "gm"))].pop()?.[1];
+        if (v && Number.isFinite(p[qual])) amostras[qual].push({ file: f, p: p[qual], v });
+      }
+    }
+  }
+  const out = {};
+  for (const qual of ["falta", "risco"]) {
+    const a = amostras[qual], corte = TRIAGEM[qual].corte;
+    const falsos = a.filter((x) => x.v === "falso"), perdidos = a.filter((x) => x.v === "perdido");
+    let sugestao = a.length < 5 ? "poucos dados (menos de 5 vereditos): mantenha o corte" : "corte atual parece bom";
+    if (a.length >= 5 && perdidos.length) sugestao = `baixar para ~${Math.max(0.05, Math.min(...perdidos.map((x) => x.p)) - 0.02).toFixed(2)} (alerta perdido)`;
+    else if (a.length >= 5 && falsos.length / a.length > 0.25) sugestao = `subir para ~${Math.min(0.95, Math.max(...falsos.map((x) => x.p)) + 0.02).toFixed(2)} (muitos alarmes falsos)`;
+    out[qual] = { corte, vereditos: a.length, certo: a.filter((x) => x.v === "certo").length, falso: falsos.length, perdido: perdidos.length, sugestao };
+  }
+  return out;
 }
 
 function jev(file, foco, offline = false) {
@@ -339,6 +402,8 @@ function jev(file, foco, offline = false) {
   let alertas = null;
   if (!foco) try {
     alertas = triagem(textoPedido(text));
+    // Registro para medir com pedidos reais (ver triagem-relatorio). Falha em gravar não atrapalha as estrelas.
+    try { andamento(join(dir(from), file), `- ${today()} (jev): Triagem: falta ${fmtP(alertas.falta)} · risco ${fmtP(alertas.risco)}`); } catch {}
   } catch {}
   const usoSkills = Object.fromEntries(candidatas.filter((c) => skills.includes(c.nome)).map((c) => [c.nome, c.quando]));
   // O Jev costuma dar estrela baixa a mudança arriscada: com alerta de risco, o plano abre no mínimo em ★3.
@@ -351,7 +416,7 @@ function jev(file, foco, offline = false) {
 try {
   const [cmd, a, b, c] = process.argv.slice(2);
   const result = cmd === "consentimento" ? consentir(a) : cmd === "aprovar" ? set(a, "fase", "execucao", true)
-    : cmd === "candidatas" ? jev(a, b, true) : cmd === "triagem" ? triagem(a)
+    : cmd === "candidatas" ? jev(a, b, true) : cmd === "triagem" ? triagem(a) : cmd === "triagem-nota" ? triagemNota(a, b, c) : cmd === "triagem-relatorio" ? triagemRelatorio()
     : cmd === "add" ? add(a, b, c, process.argv[6], process.argv[7], process.argv[8]) : cmd === "set" ? set(a, b, c) : cmd === "move" ? move(a, b) : cmd === "docs" ? docs() : cmd === "jev" ? jev(a, b) : list();
   process.stdout.write(JSON.stringify({ ok: true, ...result }));
 } catch (e) {

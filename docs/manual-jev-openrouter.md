@@ -70,6 +70,16 @@ A triagem só vê o texto. Pedido vago gera alerta de falta (nos testes: 0,95); 
 
 Se o alerta de falta ligar, a IA pergunta o que sobrou, grava no Contexto e roda `board.mjs triagem <arquivo>` para conferir.
 
+### Contexto do projeto (opcional)
+
+Na ficha `projetos/<nome>/projeto.md`, a linha `resumo-jev: ERP de cobrança em produção real, cerca de 300 clientes` (até 200 caracteres) vai ao Jev como `[Projeto]`. Ele só recebe o que a pessoa escrever ali: nada de dados de cliente, nomes pessoais ou segredos. Sem a linha, nada do projeto é enviado.
+
+### Medir e ajustar os cortes
+
+- Ao abrir a missão, o `board.mjs jev` grava no Andamento: `(jev): Triagem: falta p=0.10 ok · risco p=0.99 alerta`.
+- Ao concluir, a pessoa diz se o alerta estava certo e a IA registra: `board.mjs triagem-nota <arquivo> <falta|risco> <certo|falso|perdido>` (`perdido` = devia ter alertado e não alertou).
+- `board.mjs triagem-relatorio` conta os vereditos por alerta e sugere subir o corte (muitos alarmes falsos) ou baixá-lo (alerta perdido). Só sugere a partir de 5 vereditos. Os cortes ficam em `TRIAGEM`, no `board.mjs`, e quem muda é a pessoa.
+
 ## Problemas comuns
 
 | Sintoma | Causa provável |

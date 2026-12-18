@@ -110,6 +110,11 @@ do Jev valem só para a aba do plano: não mudam a `dificuldade` da missão.
 **Triagem:** ao abrir o plano, o Jev também alerta se falta informação ou se a mudança é arriscada; a IA pergunta o que
 falta e prevê a volta. Não bloqueia; com risco, o plano abre no mínimo em ★3. Depois de preencher o Contexto, `board.mjs triagem <arquivo-da-missão>` confere se o alerta saiu. Pedido avulso: `board.mjs triagem "<texto>"` (o texto vai ao OpenRouter: sem dados de
 cliente nem segredos; respeita `jev: nao`).
+A triagem fica registrada no Andamento (`(jev): Triagem: falta p=… · risco p=…`). Ao concluir uma missão que teve alerta,
+pergunte à pessoa se o alerta estava certo e registre com `board.mjs triagem-nota <arquivo> <falta|risco> <certo|falso|perdido>`
+(`perdido` = devia ter alertado e não alertou). `board.mjs triagem-relatorio` junta tudo e sugere os cortes; só a pessoa decide mudar.
+Opcional: a linha `resumo-jev: <uma frase, até 200 caracteres>` na ficha do projeto vai ao Jev como `[Projeto]` para ele julgar melhor o
+risco (sem dados de cliente nem segredos).
 
 **Jev e estrelas:** não existe regra de sempre pegar o modelo mais alto para analisar. O nível é sempre por
 estrela (★1 a ★5, nunca fora disso): o Jev sugere as estrelas e a tabela "Dificuldade → modelo e fluxo" dá o modelo.

@@ -1,3 +1,7 @@
+# 1.3.0 — 2026-12-18
+
+Triagem mensurável: registro de p no Andamento, veredito da pessoa (`triagem-nota`), `triagem-relatorio` com sugestão de cortes e linha opcional `resumo-jev:` na ficha do projeto.
+
 # 1.2.0 — 2026-12-18
 
 Pedido mais claro para o Jev: Contexto guiado na missão (situação, o que mudar, ambiente, como conferir), texto da triagem rotulado e sem campos vazios, e `board.mjs triagem <arquivo>` para reconferir depois de preencher.

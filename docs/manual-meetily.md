@@ -23,7 +23,13 @@ Outras edições só se a pessoa preferir, por conta própria.
   `~/Movies/meetily-recordings` (macOS) ou `~/Documents/meetily-recordings` (Linux).
 - A lista é só de leitura: o arquivo não é copiado. O envio ao Claude ou ao Codex é sempre um clique da pessoa.
 
-## 4. Privacidade
+## 4. O botão 🎙 Reuniões
+
+Fica na barra de cima, ao lado das espadas. **▶ Iniciar no Meetily** abre o app; a gravação e a transcrição começam
+dentro dele (o Meetily não tem comando de linha documentado para iniciar sozinho). A lista mostra cada transcrição
+com data e tamanho, e os botões enviam ao Claude ou ao Codex ou abrem a pasta.
+
+## 5. Privacidade
 
 - Áudio e transcrição ficam na máquina. Só o que você mandar explicitamente para uma IA sai dela.
 - Transcrições podem ter dados de cliente e de terceiros: **não vão para a pasta da guilda nem para repositórios**.

@@ -1,3 +1,7 @@
+# 1.5.0 — 2026-12-21
+
+Documentos (📜) e Reuniões (🎙) saem do cabeçalho do Salão e ganham botão próprio na barra de cima, ao lado das espadas (`register-panels.mjs`, mod `guild-menu` com `props.view`). Reuniões: botão para abrir o Meetily e lista em cartões que quebram linha em tela estreita, com data, tamanho e pasta.
+
 # 1.4.0 — 2026-12-21
 
 Testes no navegador com o Claude in Chrome (opcional): manual de instalação e uso, e regra de confirmação no `AGENTS.md`. Inclui a lista de reuniões do Meetily no Salão (1.3.x) e o manual `docs/manual-meetily.md`, que indica o Meetily Community como edição preferida.

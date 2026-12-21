@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Registra os painéis extras da guilda no layout "traveler" do HERDR:
-//   - Grimório (mod skills-menu) e Laboratório (mod lab-menu).
+//   - Documentos e Reuniões (mod guild-menu com props.view), Grimório (mod skills-menu) e Laboratório (mod lab-menu).
 // Para cada um: (1) bloco na pilha do painel lateral (layouts/traveler.json) e (2) botão na barra de abas
 // (mods/traveler-tabs/main.js). Idempotente: o que já está registrado não muda. Cria cópias .bak-guilda
 // (fora da pasta layouts/, para o HERDR não tratá-las como layout).
@@ -12,6 +12,8 @@ import { join } from "node:path";
 const home = process.argv[2] ?? join(homedir(), ".config", "herdr-app");
 const PANELS = [
   { id: "guild", mod: "guild-menu", label: "Salão da Guilda", icon: "⚔" },
+  { id: "docs", mod: "guild-menu", props: { view: "docs" }, label: "Documentos", icon: "📜" },
+  { id: "meet", mod: "guild-menu", props: { view: "reunioes" }, label: "Reuniões", icon: "🎙" },
   { id: "skills", mod: "skills-menu", label: "Grimório", icon: "📖" },
   { id: "lab", mod: "lab-menu", label: "Laboratório", icon: "⚗" },
 ];
@@ -42,7 +44,7 @@ if (existsSync(layoutFile)) {
     else {
       backup(layoutFile, "traveler.json");
       body.children = body.children.filter((c) => !ehInbox(c));
-      for (const p of novos) body.children.push({ id: p.id, type: "block", content: { mod: p.mod } });
+      for (const p of novos) body.children.push({ id: p.id, type: "block", content: p.props ? { mod: p.mod, props: p.props } : { mod: p.mod } });
       if (ativoInbox || !body.children.some((c) => c.id === body.active)) body.active = body.children.find((c) => c.id === "guild")?.id ?? body.children[0]?.id;
       writeFileSync(layoutFile, JSON.stringify(layout, null, 2).replace(/\n/g, eol) + eol);
       console.log(`layout traveler: ${novos.length ? `acrescentado(s) ${novos.map((p) => p.id).join(", ")}; ` : ""}${temInbox ? "Inbox removido." : "ok."}`);

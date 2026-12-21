@@ -68,6 +68,7 @@ A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skil
 - [Uso das skills: folhas no Grimório e escolha pelo Jev](docs/manual-skills-uso.md)
 - [Conectar o MCP do Discord](docs/manual-mcp-discord.md)
 - [Conectar o MCP do ClickUp](docs/manual-clickup-mcp.md)
+- [Testar no navegador com o Claude in Chrome](docs/manual-claude-chrome.md)
 - [Trocar o ícone do HERDR pelo Solarius](docs/manual-icone-herdr.md) (arquivos em `herdr/icone/`)
 
 ## Operação e atualização

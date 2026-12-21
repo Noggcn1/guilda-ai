@@ -152,6 +152,13 @@ Se a pessoa conectou o MCP do ClickUp (`docs/manual-clickup-mcp.md` da skill gui
 (workspaces, espaços, listas, tarefas); **pedir confirmação antes de criar, alterar, mover ou comentar** tarefas.
 Dados do ClickUp com segredos nunca vão para esta pasta.
 
+## Testes no navegador (Claude in Chrome, opcional, por pessoa)
+
+Se a pessoa conectou a extensão (`docs/manual-claude-chrome.md` da skill guilda-ai): **ler e navegar à vontade em ambiente
+de teste ou staging**; **pedir confirmação antes de enviar formulário, comprar, apagar, publicar ou mexer em produção**.
+O login é da pessoa: senha, código e chave nunca passam pela IA nem vão para esta pasta. Capturas e logs com dados de
+cliente não são gravados aqui. Nenhuma IA instala a extensão por conta própria.
+
 ## Skills da missão
 
 O "quando usar" de cada skill é definido pela guilda em `regras/skills-uso.md` (uma seção por skill), não só pela

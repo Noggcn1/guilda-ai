@@ -1,3 +1,7 @@
+# 1.4.0 — 2026-12-21
+
+Testes no navegador com o Claude in Chrome (opcional): manual de instalação e uso, e regra de confirmação no `AGENTS.md`. Inclui a lista de reuniões do Meetily no Salão (1.3.x).
+
 # 1.3.0 — 2026-12-18
 
 Triagem mensurável: registro de p no Andamento, veredito da pessoa (`triagem-nota`), `triagem-relatorio` com sugestão de cortes e linha opcional `resumo-jev:` na ficha do projeto.

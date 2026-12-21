@@ -1,3 +1,7 @@
+# 1.6.0 — 2026-12-21
+
+Novo painel **Forja do Ferreiro** (⚒, ícone de bigorna próprio na barra de cima): catálogo dos manuais de instalação e conexão (ClickUp, Microsoft 365, Notion, Discord, GitHub, Git, Claude Code e Codex, Claude in Chrome, Meetily, Jev, ícone do HERDR, skills). Cada item abre o manual ou uma aba do Claude ou do Codex que guia a instalação pedindo o seu ok. Manuais novos: Microsoft 365, Notion, Git e GitHub CLI, instalar Claude Code e Codex. `register-panels.mjs` aceita ícone `.svg` só com desenho.
+
 # 1.5.1 — 2026-12-21
 
 Corrige Documentos (📜) e Reuniões (🎙) abrindo o Salão: o `guild-menu` lê `props()?.view` (as props do layout não chegam pelo argumento do `init`).

@@ -85,7 +85,7 @@ if (existsSync(join(base, ".git"))) {
 if (herdr) {
   const esc = (s) => JSON.stringify(s).slice(1, -1); // vale dentro de "..." em JS
   // Mods: guild-menu (Salão da Guilda) e skills-menu (Grimório de Skills).
-  for (const mod of ["guild-menu", "skills-menu", "lab-menu", "model-guide", "mission-log"]) {
+  for (const mod of ["guild-menu", "skills-menu", "lab-menu", "forja-menu", "model-guide", "mission-log"]) {
     const destino = join(herdr, "mods", mod);
     mkdirSync(destino, { recursive: true });
     // Copia também subpastas (por exemplo art/, com as peças do fundo do salão).
@@ -97,7 +97,7 @@ if (herdr) {
       for (const e of itens) {
         if (e.isDirectory()) { copiar(join(de, e.name), join(para, e.name)); continue; }
         let t = readFileSync(join(de, e.name), "utf8");
-        t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base));
+        t = t.replaceAll("__GUILDA_DIR__", esc(base)).replaceAll("__CLOUD_CWD__", esc(base)).replaceAll("__SKILL_DIR__", esc(AQUI.replaceAll("\\", "/")));
         writeFileSync(join(para, e.name), t);
       }
     };

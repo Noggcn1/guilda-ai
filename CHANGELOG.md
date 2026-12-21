@@ -1,3 +1,7 @@
+# 1.5.1 — 2026-12-21
+
+Corrige Documentos (📜) e Reuniões (🎙) abrindo o Salão: o `guild-menu` lê `props()?.view` (as props do layout não chegam pelo argumento do `init`).
+
 # 1.5.0 — 2026-12-21
 
 Documentos (📜) e Reuniões (🎙) saem do cabeçalho do Salão e ganham botão próprio na barra de cima, ao lado das espadas (`register-panels.mjs`, mod `guild-menu` com `props.view`). Reuniões: botão para abrir o Meetily e lista em cartões que quebram linha em tela estreita, com data, tamanho e pasta.

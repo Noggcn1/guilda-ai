@@ -4,7 +4,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { salao } from "./salao.js";
-import { agents, appHome, exec, hc, openOverlay, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile, shared, setShared } from "herdr";
+import { agents, appHome, props, exec, hc, openOverlay, panes, readTextFile, run, terminals, theme, checking, notify, writeTextFile, shared, setShared } from "herdr";
 
 // Estado das threads de uma dungeon, em linguagem de jogo (fundo escuro).
 const ESTADOS = {
@@ -88,10 +88,11 @@ function heroArgv(agent, task, prompt) {
 }
 
 export default class Salao extends View {
-  init(props, cx) {
+  init(_props, cx) {
     this.loading = true;
     // Painéis fixos da barra de cima: Documentos e Reuniões abrem o mesmo mod com props.view.
-    this.fixedView = props?.view === "docs" || props?.view === "reunioes" ? props.view : null;
+    const pv = props()?.view ?? _props?.view;
+    this.fixedView = pv === "docs" || pv === "reunioes" ? pv : null;
     // Grupos recolhidos (lembrado entre aberturas); por padrão só as Vitórias começam recolhidas.
     let fechados = ["concluidas"];
     try { const v = JSON.parse(localStorage.getItem("recolhidos")); if (Array.isArray(v)) fechados = v; } catch {}

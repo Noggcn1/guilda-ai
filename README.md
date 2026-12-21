@@ -69,6 +69,7 @@ A missão Solo nasce com análise e plano no nível que o Jev der ao plano (skil
 - [Conectar o MCP do Discord](docs/manual-mcp-discord.md)
 - [Conectar o MCP do ClickUp](docs/manual-clickup-mcp.md)
 - [Testar no navegador com o Claude in Chrome](docs/manual-claude-chrome.md)
+- [Gravar reuniões com o Meetily Community](docs/manual-meetily.md)
 - [Trocar o ícone do HERDR pelo Solarius](docs/manual-icone-herdr.md) (arquivos em `herdr/icone/`)
 
 ## Operação e atualização

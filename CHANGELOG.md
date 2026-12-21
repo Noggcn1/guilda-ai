@@ -1,6 +1,6 @@
 # 1.4.0 — 2026-12-21
 
-Testes no navegador com o Claude in Chrome (opcional): manual de instalação e uso, e regra de confirmação no `AGENTS.md`. Inclui a lista de reuniões do Meetily no Salão (1.3.x).
+Testes no navegador com o Claude in Chrome (opcional): manual de instalação e uso, e regra de confirmação no `AGENTS.md`. Inclui a lista de reuniões do Meetily no Salão (1.3.x) e o manual `docs/manual-meetily.md`, que indica o Meetily Community como edição preferida.
 
 # 1.3.0 — 2026-12-18
 
